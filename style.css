@@ -564,14 +564,49 @@ select:focus {
   grid-template-columns: minmax(0, 1fr) minmax(155px, 1.35fr);
 }
 #batch > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 12px;
   align-items: center;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
   font-size: 15px;
   overflow-wrap: anywhere;
+}
+#batch select {
+  grid-column: 1 / -1;
+  height: 44px;
+  font-size: 16px;
+  color: var(--accent);
+}
+#sizePicker,
+.vessel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 14px;
+}
+.sizeChoice {
+  flex-direction: column;
+  gap: 2px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.sizeChoice b {
+  font-size: 15px;
+}
+.sizeChoice[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.sizeChoice[data-size="original"] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 8px;
 }
 #batch b {
   white-space: nowrap;
@@ -622,24 +657,28 @@ select:focus {
   font-weight: 800;
   padding: 0;
 }
-.vessel {
-  display: grid;
-  grid-template-columns: 24px 1fr 90px 24px;
+.vessel strong {
+  grid-column: 1 / -1;
+  display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 10px 0 0;
+  gap: 8px;
   font-size: 15px;
+}
+.vessel label {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+  text-align: center;
 }
 .vessel .icon {
   color: var(--accent);
 }
 .vessel input {
   font-size: 16px;
-  text-align: right;
+  margin-top: 4px;
+  padding: 0 4px;
+  text-align: center;
   height: 46px;
-}
-.vessel span {
-  color: var(--muted);
 }
 dialog p,
 #forDay,

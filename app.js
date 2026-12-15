@@ -6,7 +6,7 @@ function measureText(item) {
   if (!item.unit) return format(item.grams) + " г";
   const ml = item.unitMl ?? Measures.vesselMl[item.unit];
   const note = Measures.description(item.name, item.unit, item.unitGrams, ml);
-  const amount = format(item.amount) + " " + Measures.unitLabel(item.unit, item.amount);
+  const amount = format(item.amount) + " " + Measures.unitLabel(item.unit, item.amount, item.unitSize);
   const size = ml ? (item.amount === 1 ? " (" : " (по ") + format(ml) + " мл)" : "";
   return amount + size + " ≈ " + format(item.grams) + " г" + (note ? " · " + note : "");
 }
@@ -45,7 +45,8 @@ let editing = null,
   matched = null;
 let phrase = null;
 let batch = [];
-let formVolumes = Measures.vesselMl;
+let formSizes = Measures.sizesFor(data);
+let chosenSize = "medium";
 function load() {
   try {
     data = Diary.read(localStorage.getItem(KEY));
@@ -151,7 +152,14 @@ function autoMeal() {
 }
 function openFood(meal = autoMeal(), product = null, item = null) {
   editing = item;
-  formVolumes = data.vesselMl ?? Measures.vesselMl;
+  formSizes = Measures.sizesFor(data);
+  chosenSize = item?.unitSize ?? "medium";
+  if (
+    item &&
+    Measures.vesselMl[item.unit] &&
+    (item.unitMl ?? Measures.vesselMl[item.unit]) !== formSizes[chosenSize][item.unit]
+  )
+    chosenSize = "original";
   phrase = null;
   batch = [];
   formDay = selected;
@@ -188,10 +196,47 @@ function productButtons(container, list, choose) {
 function currentName() {
   return matched?.name ?? phrase?.name ?? $("name").value.trim();
 }
-function portionMl(name, unit) {
-  if (editing && editing.name === name && editing.unit === unit)
-    return editing.unitMl ?? Measures.vesselMl[unit];
-  return formVolumes[unit];
+function portionMl(unit) {
+  if (chosenSize === "original" && editing?.unit === unit) return editing.unitMl ?? Measures.vesselMl[unit];
+  return (formSizes[chosenSize] ?? formSizes.medium)[unit];
+}
+function sizeTitle(size, unit) {
+  const word = Measures.sizeLabel(size, unit);
+  return word[0].toUpperCase() + word.slice(1);
+}
+function sizedPhrase(part, size) {
+  const amount = Number(inputNumber(part.amount).replace(",", "."));
+  return inputNumber(part.amount) + " " + Measures.unitLabel(part.unit, amount, size) + " " + part.name;
+}
+function renderSizePicker(unit) {
+  const picker = $("sizePicker");
+  picker.hidden = !Measures.vesselMl[unit];
+  picker.replaceChildren();
+  if (picker.hidden) return;
+  const originalMl = editing?.unit === unit ? (editing.unitMl ?? Measures.vesselMl[unit]) : undefined;
+  const options = [...Measures.sizes];
+  if (originalMl && originalMl !== formSizes[editing.unitSize ?? "medium"][unit]) options.push("original");
+  for (const size of options) {
+    const original = size === "original";
+    const ml = original ? originalMl : formSizes[size][unit];
+    const btn = button("sizeChoice", () => {
+      if (chosenSize === size) return;
+      chosenSize = size;
+      if (phrase && !original) {
+        phrase.size = size;
+        $("name").value = sizedPhrase(phrase, size);
+      } else if (phrase) detachPhrase();
+      updateUnit(original ? editing.unitGrams : undefined);
+      picker.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    });
+    btn.dataset.size = size;
+    btn.setAttribute("aria-pressed", String(size === chosenSize));
+    btn.textContent = original ? "Как в записи" : sizeTitle(size, unit);
+    const volume = document.createElement("b");
+    volume.textContent = format(ml) + " мл";
+    btn.append(volume);
+    picker.append(btn);
+  }
 }
 function groupUnits() {
   const select = $("unit");
@@ -200,8 +245,7 @@ function groupUnits() {
   manual.label = "Укажите вес одной меры";
   const ready = document.createDocumentFragment();
   for (const [unit, [label]] of Object.entries(Measures.units)) {
-    const automatic =
-      !matched || Measures.weight(matched.name, unit, data.entries, portionMl(matched.name, unit));
+    const automatic = !matched || Measures.weight(matched.name, unit, data.entries, portionMl(unit));
     (automatic ? ready : manual).append(new Option(label, unit));
   }
   select.replaceChildren(ready);
@@ -214,7 +258,8 @@ function updateUnit(savedWeight) {
   $("grams").placeholder = grams ? "100" : "1";
   $("weightField").hidden = grams;
   const name = currentName();
-  const volume = portionMl(name, unit);
+  const volume = portionMl(unit);
+  renderSizePicker(unit);
   $("weightLabel").textContent = volume
     ? "Вес 1 " + Measures.units[unit][2] + " без посуды, г"
     : "Вес 1 " + Measures.units[unit][1] + ", г";
@@ -247,6 +292,7 @@ function setMatch(p, savedWeight) {
   $("amountFields").hidden = $("details").hidden = !!batch.length;
   $("results").replaceChildren();
   if (batch.length) {
+    $("sizePicker").hidden = true;
     $("matchInfo").hidden = true;
     $("hint").textContent = "Примерный вес. После сохранения каждую запись можно изменить отдельно.";
     preview();
@@ -273,9 +319,11 @@ function suggest() {
   const previous = phrase;
   phrase = batch.length ? null : Measures.parse(text);
   if (phrase) {
+    if (phrase.size || previous?.size || previous?.unit !== phrase.unit) chosenSize = phrase.size ?? "medium";
     $("unit").value = phrase.unit;
     $("grams").value = phrase.amount;
   } else if (previous) {
+    chosenSize = "medium";
     $("unit").value = "g";
     $("grams").value = "";
   }
@@ -302,12 +350,14 @@ function currentPortions() {
       const part = Measures.parse(text);
       const food = part && Measures.resolve(catalogue, part.name, part.unit);
       if (!food) throw Error("Уточните название в «" + text + "» или добавьте этот продукт отдельно.");
-      const volume = formVolumes[part.unit];
+      const size = Measures.vesselMl[part.unit] ? (part.size ?? "medium") : undefined;
+      const volume = size && formSizes[size][part.unit];
       const weight = Measures.weight(food.name, part.unit, data.entries, volume);
       if (!weight) throw Error("Для «" + food.name + "» укажите вес меры в отдельной записи.");
-      return measuredPortion(food.name, part.amount, part.unit, weight, food.rate, meal, volume);
+      return measuredPortion(food.name, part.amount, part.unit, weight, food.rate, meal, volume, size);
     });
   }
+  const ml = portionMl($("unit").value);
   return [
     measuredPortion(
       currentName(),
@@ -316,9 +366,27 @@ function currentPortions() {
       $("unitGrams").value,
       $("rate").value,
       meal,
-      portionMl(currentName(), $("unit").value),
+      ml,
+      ml ? (chosenSize === "original" ? editing.unitSize : chosenSize) : undefined,
     ),
   ];
+}
+function batchSizeChoice(item, index) {
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", "Размер посуды — " + item.name);
+  for (const size of Measures.sizes) {
+    const label = sizeTitle(size, item.unit) + " · " + format(formSizes[size][item.unit]) + " мл";
+    select.add(new Option(label, size));
+  }
+  select.value = item.unitSize;
+  select.onchange = () => {
+    const part = Measures.parse(batch[index]);
+    batch[index] = sizedPhrase(part, select.value);
+    $("name").value = batch.join(", ");
+    preview();
+    $("batch").children[index]?.querySelector("select")?.focus({ preventScroll: true });
+  };
+  return select;
 }
 function preview() {
   showError($("foodError"));
@@ -326,16 +394,24 @@ function preview() {
   try {
     const items = currentPortions();
     if (batch.length) {
-      for (const item of items) {
+      for (const [index, item] of items.entries()) {
         const row = document.createElement("div");
         const name = document.createElement("span");
         name.textContent = item.name;
         const serving = document.createElement("small");
-        serving.textContent = measureText(item);
+        serving.textContent = item.unitSize
+          ? format(item.amount) +
+            " " +
+            Measures.unitLabel(item.unit, item.amount) +
+            " ≈ " +
+            format(item.grams) +
+            " г"
+          : measureText(item);
         name.append(serving);
         const energy = document.createElement("b");
         energy.textContent = format(total([item])) + " ккал";
         row.append(name, energy);
+        if (item.unitSize) row.append(batchSizeChoice(item, index));
         $("batch").append(row);
       }
     }
@@ -372,6 +448,7 @@ $("grams").oninput = () => {
 };
 $("unit").onchange = () => {
   detachPhrase();
+  chosenSize = "medium";
   if (!matched && !$("rate").value) {
     const food = Measures.resolve(catalogue, currentName(), $("unit").value);
     if (food) return setMatch(food);
@@ -496,7 +573,7 @@ $("browse").onclick = () => {
   $("lookup").oninput();
 };
 $("settings").onclick = () => {
-  const volumes = data.vesselMl ?? Measures.vesselMl;
+  const volumes = Measures.sizesFor(data);
   const originalLimit = data.limit;
   const labels = { plate: "Тарелка", mug: "Кружка", ladle: "Половник" };
   const shapes = {
@@ -504,16 +581,23 @@ $("settings").onclick = () => {
     mug: "M3 7h14v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h2a3 3 0 0 1 0 6h-2M7 4V2m5 2V2",
     ladle: "M2 14h12a6 6 0 1 1-12 0ZM14 14l5-11a1.7 1.7 0 0 1 3 1.5L21 7",
   };
+  const fieldId = (unit, size) => unit + "Ml" + (size === "medium" ? "" : "-" + size);
   const rows = Object.keys(labels)
-    .map(
-      (unit) =>
-        `<label class="vessel" for="${unit}Ml">
-      <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${shapes[unit]}"/></svg>
-      ${labels[unit]}
-      <input id="${unit}Ml" inputmode="numeric" autocomplete="off" aria-describedby="volumeNote">
-      <span>мл</span>
-    </label>`,
-    )
+    .map((unit) => {
+      const fields = Measures.sizes
+        .map((size) => {
+          const title = sizeTitle(size, unit);
+          return `<label>${title}
+        <input id="${fieldId(unit, size)}" inputmode="numeric" autocomplete="off"
+          aria-label="${title} ${Measures.units[unit][1]}, мл" value="${volumes[size][unit]}">
+      </label>`;
+        })
+        .join("");
+      return `<div class="vessel">
+      <strong><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${shapes[unit]}"/></svg>
+        ${labels[unit]}, мл</strong>${fields}
+    </div>`;
+    })
     .join("");
   panel(
     "Настройки",
@@ -522,7 +606,7 @@ $("settings").onclick = () => {
        <p>Применяется ко всем дням. По умолчанию 1 600 ккал.</p>
        <fieldset id="vessels">
          <legend>Моя посуда</legend>
-         <p id="volumeNote">Укажите, сколько обычно наливаете. Эти объёмы применятся только к новым порциям.</p>
+         <p>Если размер не указан, дневник выберет средний. Прошлые записи не изменятся.</p>
          ${rows}
        </fieldset>
        <p id="settingsError" class="error" role="alert" hidden></p>
@@ -536,31 +620,53 @@ $("settings").onclick = () => {
     $("installInfo").click();
   };
   $("goal").value = originalLimit;
-  for (const unit of Object.keys(labels)) $(unit + "Ml").value = volumes[unit];
   $("preferences").onsubmit = (e) => {
     e.preventDefault();
     const limit = Number($("goal").value);
     if (!/^\d{1,5}$/.test($("goal").value) || !limit)
       return showError($("settingsError"), "Введите целое число от 1 до 99 999.");
-    const vesselMl = {};
+    const values = { small: {}, medium: {}, large: {} };
     for (const unit of Object.keys(labels)) {
-      const field = $(unit + "Ml");
-      const value = field.value.trim();
-      if (!/^\d+$/.test(value) || !Diary.validMl(Number(value))) {
-        field.focus();
-        return showError($("settingsError"), labels[unit] + " — введите целое число от 1 до 10 000 мл.");
+      let last = 0;
+      for (const size of Measures.sizes) {
+        const field = $(fieldId(unit, size));
+        const value = field.value.trim();
+        if (!/^\d+$/.test(value) || !Diary.validMl(Number(value))) {
+          field.focus();
+          return showError(
+            $("settingsError"),
+            sizeTitle(size, unit) +
+              " " +
+              Measures.units[unit][1] +
+              " — введите от 1 до 10 000 мл целым числом.",
+          );
+        }
+        if (Number(value) < last) {
+          field.focus();
+          return showError(
+            $("settingsError"),
+            labels[unit] + " — проверьте объёмы от маленького к большому.",
+          );
+        }
+        last = values[size][unit] = Number(value);
       }
-      vesselMl[unit] = Number(value);
     }
     if (
       save((current) => {
-        const latest = current.vesselMl ?? Measures.vesselMl;
+        const latest = Measures.sizesFor(current);
         if (
           current.limit !== originalLimit ||
-          Object.keys(labels).some((key) => latest[key] !== volumes[key])
+          Measures.sizes.some((size) =>
+            Object.keys(labels).some((key) => latest[size][key] !== volumes[size][key]),
+          )
         )
           return showError($("settingsError"), "Настройки изменились в другой вкладке. Откройте их заново.");
-        return { ...current, limit, vesselMl };
+        return {
+          ...current,
+          limit,
+          vesselMl: values.medium,
+          vesselSizes: { small: values.small, large: values.large },
+        };
       }, $("settingsError"))
     ) {
       $("panel").close();

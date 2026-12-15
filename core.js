@@ -39,7 +39,9 @@ const Diary = (() => {
     return Number.isInteger(value) && value >= 1 && value <= 10000;
   }
 
-  function measuredPortion(name, amount, unit, unitGrams, rate, meal, unitMl) {
+  function measuredPortion(name, amount, unit, unitGrams, rate, meal, unitMl, unitSize) {
+    if (unitSize !== undefined && (!unitMl || !["small", "medium", "large"].includes(unitSize)))
+      throw Error("Проверьте размер посуды.");
     if (unitMl !== undefined && (!["plate", "mug", "ladle"].includes(unit) || !validMl(unitMl)))
       throw Error("Проверьте объём посуды.");
     if (unit === "g") return portion(name, amount, rate, meal);
@@ -52,6 +54,7 @@ const Diary = (() => {
     const grams = Math.round((Math.round(amount * 100) * Math.round(unitGrams * 100)) / 100) / 100;
     const result = { ...portion(name, grams, rate, meal), amount, unit, unitGrams };
     if (unitMl !== undefined) result.unitMl = unitMl;
+    if (unitSize !== undefined) result.unitSize = unitSize;
     return result;
   }
 
@@ -75,11 +78,13 @@ const Diary = (() => {
     const data = JSON.parse(raw);
     if (!Number.isInteger(data.limit) || data.limit < 1 || data.limit > 99999 || !Array.isArray(data.entries))
       throw Error("Неверный формат");
+    const validVolumes = (values) => ["plate", "mug", "ladle"].every((key) => validMl(values?.[key]));
+    if (data.vesselMl !== undefined && !validVolumes(data.vesselMl)) throw Error("Неверный объём посуды");
     if (
-      data.vesselMl !== undefined &&
-      !["plate", "mug", "ladle"].every((key) => validMl(data.vesselMl?.[key]))
+      data.vesselSizes !== undefined &&
+      (!validVolumes(data.vesselSizes?.small) || !validVolumes(data.vesselSizes?.large))
     )
-      throw Error("Неверный объём посуды");
+      throw Error("Неверные размеры посуды");
     const ids = new Set();
     for (const item of data.entries) {
       if (
@@ -101,6 +106,7 @@ const Diary = (() => {
           item.rate,
           item.meal,
           item.unitMl,
+          item.unitSize,
         );
         if (saved.grams !== item.grams || item.unit === "g") throw Error("Неверный вес порции");
         Object.assign(item, saved);

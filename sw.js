@@ -1,5 +1,5 @@
 const prefix = "dolka-" + self.registration.scope + "-";
-const version = prefix + "7";
+const version = prefix + "8";
 const files = [
   "./",
   "./index.html",
