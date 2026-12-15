@@ -1,0 +1,60 @@
+const prefix = "dolka-" + self.registration.scope + "-";
+const version = prefix + "2";
+const files = [
+  "./",
+  "./index.html",
+  "./style.css",
+  "./Manrope.ttf",
+  "./core.js",
+  "./foods.js",
+  "./art.js",
+  "./app.js",
+  "./install.js",
+  "./logo.svg",
+  "./garden.svg",
+  "./mobile.svg",
+  "./icon-180.png",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./manifest.webmanifest",
+];
+async function prepare() {
+  const cache = await caches.open(version);
+  const urls = files.map((file) => new URL(file, self.registration.scope).href);
+  const stored = new Set((await cache.keys()).map((request) => request.url));
+  const missing = urls.filter((url) => !stored.has(url));
+  if (missing.length) await cache.addAll(missing.map((url) => new Request(url, { cache: "reload" })));
+}
+self.addEventListener("install", (event) => event.waitUntil(prepare()));
+self.addEventListener("message", (event) => {
+  if (event.data !== "check-offline" || !event.ports[0]) return;
+  const report = (ready) => event.ports[0].postMessage(ready);
+  event.waitUntil(
+    prepare().then(
+      () => report(true),
+      () => report(false),
+    ),
+  );
+});
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((key) => key.startsWith(prefix) && key !== version).map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET" || !event.request.url.startsWith(self.registration.scope)) return;
+  event.respondWith(
+    caches
+      .open(version)
+      .then(
+        async (cache) => (await cache.match(event.request, { ignoreSearch: true })) || fetch(event.request),
+      ),
+  );
+});

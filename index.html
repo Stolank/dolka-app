@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#104936" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Долька" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta
+      name="description"
+      content="Личный дневник питания. Считайте калории по весу продуктов и следите за дневным лимитом."
+    />
+    <title>Долька — Дневник питания</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="core.js"></script>
+    <script defer src="foods.js"></script>
+    <script defer src="art.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="install.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="logo.svg" alt="" width="43" height="43" />Долька</div>
+        <nav aria-label="Разделы">
+          <button id="home" aria-current="page"><i data-icon="book"></i>Дневник</button>
+          <button id="history"><i data-icon="history"></i>История</button>
+        </nav>
+        <button class="round" id="settings" aria-label="Настройки"><i data-icon="settings"></i></button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="installBar" hidden>
+        <button id="installInfo">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4" />
+          </svg>
+          <span
+            ><strong id="installLabel">Установить «Дольку»</strong>
+            <span id="offlineStatus" role="status">Готовим файлы для работы без сети…</span>
+          </span>
+          <i data-icon="next"></i>
+        </button>
+        <button id="hideInstall" aria-label="Скрыть подсказку"><i data-icon="close"></i></button>
+      </div>
+      <div class="headline">
+        <h1>Дневник питания</h1>
+        <div class="days">
+          <button id="prev" aria-label="Предыдущий день"><i data-icon="prev"></i></button>
+          <button id="date" title="Выбрать дату">
+            <i data-icon="calendar"></i><span id="dateLabel"></span>
+          </button>
+          <button id="next" aria-label="Следующий день"><i data-icon="next"></i></button>
+        </div>
+      </div>
+      <p class="error" id="storageError" role="alert" hidden></p>
+      <div class="dashboard">
+        <section class="summary" aria-label="Баланс калорий">
+          <div class="balance" aria-live="polite">
+            <div class="ring">
+              <svg viewBox="0 0 224 224" aria-hidden="true">
+                <circle class="track" cx="112" cy="112" r="101" />
+                <circle
+                  id="progress"
+                  cx="112"
+                  cy="112"
+                  r="101"
+                  pathLength="100"
+                  transform="rotate(-90 112 112)"
+                />
+              </svg>
+              <div id="flame"><i data-icon="flame"></i></div>
+              <strong id="remaining"></strong>
+              <span id="caption"></span>
+            </div>
+            <div class="numbers">
+              <div>
+                <span><i data-icon="utensils"></i>Съедено</span><b id="eaten"></b> ккал
+              </div>
+              <div>
+                <span><i data-icon="target"></i>Лимит</span><b id="limit"></b> ккал
+              </div>
+            </div>
+          </div>
+          <div id="warning" role="alert" hidden></div>
+          <button class="primary" id="add"><i data-icon="plus"></i>Добавить еду</button>
+        </section>
+        <section class="meals">
+          <h2>Приёмы пищи</h2>
+          <div id="meals"></div>
+        </section>
+      </div>
+      <section class="quick">
+        <div class="row">
+          <h2>Быстрое добавление</h2>
+          <button id="browse" class="link">Все продукты<i data-icon="arrow"></i></button>
+        </div>
+        <div id="favorites"></div>
+      </section>
+    </main>
+    <dialog id="installation" aria-labelledby="installTitle">
+      <div class="row">
+        <h2 id="installTitle">Установка «Дольки»</h2>
+        <button class="close" aria-label="Закрыть"><i data-icon="close"></i></button>
+      </div>
+      <div id="guide">
+        <section id="iosHelp">
+          <h3>iPhone</h3>
+          <p>
+            Откройте ссылку в Safari. Нажмите «Поделиться» → «На экран Домой». Включите «Открывать как
+            веб-приложение», если есть такой пункт, и нажмите «Добавить».
+          </p>
+        </section>
+        <section id="androidHelp">
+          <h3>Android</h3>
+          <p>Откройте ссылку в Chrome. В меню ⋮ выберите «Добавить на главный экран» → «Установить».</p>
+        </section>
+        <p>
+          Один раз откройте «Дольку» с главного экрана при включённом интернете. Дождитесь сообщения «Можно
+          пользоваться без интернета».
+        </p>
+      </div>
+      <p id="installState" role="status"></p>
+      <p>
+        Дневник хранится на устройстве. Начните вести его в установленном приложении. При очистке данных сайта
+        записи могут удалиться.
+      </p>
+      <button class="primary" id="promptInstall" hidden>Установить</button>
+      <button class="primary" id="retryInstall" hidden>Повторить проверку</button>
+    </dialog>
+    <dialog id="editor" aria-labelledby="foodTitle">
+      <form id="foodForm" novalidate>
+        <div class="row">
+          <h2 id="foodTitle">Добавить еду</h2>
+          <button type="button" class="close" aria-label="Закрыть"><i data-icon="close"></i></button>
+        </div>
+        <div id="forDay"></div>
+        <label for="name">Продукт или блюдо</label>
+        <div class="search">
+          <i data-icon="search"></i
+          ><input
+            id="name"
+            maxlength="80"
+            placeholder="Например, яблоко"
+            autocomplete="off"
+            enterkeyhint="next"
+          />
+        </div>
+        <div id="results"></div>
+        <div class="fields">
+          <div>
+            <label for="grams">Вес, г</label
+            ><input id="grams" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="10" />
+          </div>
+          <div>
+            <label for="rate">Ккал на 100 г</label
+            ><input id="rate" inputmode="decimal" autocomplete="off" placeholder="С упаковки" maxlength="8" />
+          </div>
+        </div>
+        <p id="hint"></p>
+        <label for="meal">Приём пищи</label>
+        <select id="meal"></select>
+        <div id="preview" aria-live="polite"></div>
+        <p id="foodError" role="alert" class="error" hidden></p>
+        <button id="save" class="primary" type="submit">Добавить в дневник</button>
+        <button id="remove" type="button" hidden>Удалить запись</button>
+      </form>
+    </dialog>
+    <dialog id="panel" aria-labelledby="panelTitle">
+      <div class="row">
+        <h2 id="panelTitle"></h2>
+        <button class="close" aria-label="Закрыть"><i data-icon="close"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  </body>
+</html>

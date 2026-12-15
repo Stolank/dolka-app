@@ -1,0 +1,17 @@
+{
+  "name":"Долька — Дневник питания",
+  "short_name":"Долька",
+  "lang":"ru",
+  "id":"./",
+  "description":"Дневник питания с подсчётом калорий. Хранит записи на устройстве и работает без сети.",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#f6f8f3",
+  "theme_color":"#104936",
+  "icons":[
+    {"src":"icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"icon-512.png","type":"image/png","sizes":"512x512","purpose":"any"},
+    {"src":"icon-512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}

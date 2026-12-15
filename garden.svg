@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 365" fill="none">
+<defs>
+<linearGradient id="a" x2="1" y2="1"><stop stop-color="#6bc387"/><stop offset="1" stop-color="#318c62"/></linearGradient>
+<linearGradient id="b" x2=".2" y2="1"><stop stop-color="#b1df6b"/><stop offset="1" stop-color="#65b260"/></linearGradient>
+<g id="leaf">
+<path d="M0 0Q-10-42 57-55Q53-5 0 0" fill="url(#a)"/>
+<path d="M0 0Q12-24 45-46" stroke="#185d45" stroke-width="2"/>
+</g>
+<g id="orange">
+<circle r="71" fill="#ff942f"/><circle r="62" fill="#ffe4a1"/>
+<g id="pair"><path d="M-3-10L-3-49Q-3-58-11-55Q-29-52-38-41Q-41-38-37-34L-9-7Q-3-3-3-10" fill="#ffab31"/>
+<path d="M3-10L3-49Q3-58 11-55Q29-52 38-41Q41-38 37-34L9-7Q3-3 3-10" fill="#ff8627"/></g>
+<use href="#pair" transform="rotate(90)"/><use href="#pair" transform="rotate(180)"/><use href="#pair" transform="rotate(270)"/>
+</g>
+</defs>
+<path d="M-10 152Q80 85 85-20M478 115Q401 149 364 252" stroke="#60a564" stroke-width="2"/>
+<use href="#leaf" transform="translate(59 57) rotate(-26) scale(1.1)"/>
+<use href="#leaf" transform="translate(30 110) rotate(29) scale(.85)"/>
+<use href="#leaf" transform="translate(23 119) rotate(-64)"/>
+<use href="#leaf" transform="translate(387 204) rotate(-67)"/>
+<use href="#leaf" transform="translate(408 169) rotate(45) scale(1.2)"/>
+<use href="#leaf" transform="translate(428 149) rotate(-54) scale(1.4)"/>
+<path d="M362 255Q374 183 466 181Q444 261 362 255" fill="url(#b)"/>
+<path d="M360 257Q397 220 451 190" stroke="#338754" stroke-width="2"/>
+<use href="#orange" transform="translate(-8 12) rotate(18)"/>
+<use href="#orange" transform="translate(487 283) rotate(-13) scale(1.1)"/>
+<g fill="#d6f985"><circle cx="88" cy="126" r="3"/><circle cx="106" cy="47" r="2"/><circle cx="402" cy="62" r="3"/><circle cx="50" cy="212" r="2"/>
+<path d="m366 75 3 8 7 3-7 3-3 9-3-9-7-3 7-3ZM55 155l3 8 8 3-8 2-3 9-2-9-8-2 8-3Z"/></g>
+</svg>
