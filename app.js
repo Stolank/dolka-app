@@ -2,10 +2,12 @@
 const $ = (id) => document.getElementById(id);
 const { KEY, MEALS, dayKey, shiftDay, total, balance, measuredPortion } = Diary;
 const inputNumber = (n) => String(n ?? "").replace(".", ",");
-const measureText = (item) =>
-  item.unit
-    ? format(item.amount) + " " + Measures.units[item.unit][1] + " ≈ " + format(item.grams) + " г"
-    : format(item.grams) + " г";
+function measureText(item) {
+  if (!item.unit) return format(item.grams) + " г";
+  const note = Measures.description(item.name, item.unit, item.unitGrams);
+  const amount = format(item.amount) + " " + Measures.units[item.unit][1];
+  return amount + " ≈ " + format(item.grams) + " г" + (note ? " · " + note : "");
+}
 const format = (n) =>
   n > 0 && n < 0.01 ? "< 0,01" : n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 const quickFoods = [
@@ -182,6 +184,20 @@ function productButtons(container, list, choose) {
 function currentName() {
   return matched?.name ?? phrase?.name ?? $("name").value.trim();
 }
+function groupUnits() {
+  const select = $("unit");
+  const selectedUnit = select.value;
+  const manual = document.createElement("optgroup");
+  manual.label = "Укажите вес одной меры";
+  const ready = document.createDocumentFragment();
+  for (const [unit, [label]] of Object.entries(Measures.units)) {
+    const automatic = !matched || Measures.weight(matched.name, unit, data.entries);
+    (automatic ? ready : manual).append(new Option(label, unit));
+  }
+  select.replaceChildren(ready);
+  if (manual.children.length) select.append(manual);
+  select.value = selectedUnit;
+}
 function updateUnit(savedWeight) {
   const unit = $("unit").value;
   const grams = unit === "g";
@@ -189,6 +205,7 @@ function updateUnit(savedWeight) {
   $("weightField").hidden = grams;
   $("weightLabel").textContent = "Вес 1 " + Measures.units[unit][1] + ", г";
   const weight = savedWeight ?? Measures.weight(currentName(), unit, data.entries);
+  const note = Measures.description(currentName(), unit, weight);
   $("unitGrams").value = inputNumber(weight);
   $("hint").textContent = !matched
     ? currentName()
@@ -196,7 +213,8 @@ function updateUnit(savedWeight) {
       : ""
     : !grams
       ? weight
-        ? "Проверьте примерный вес одной меры. Его можно изменить."
+        ? (note ? (unit === "piece" ? "1 шт. — " : "Для расчёта используется ") + note + ". " : "") +
+          "Вес примерный, его можно изменить."
         : "Укажите вес одной меры. Дневник запомнит его для этого продукта."
       : matched.personal
         ? "Значение из вашего дневника."
@@ -219,6 +237,7 @@ function setMatch(p, savedWeight) {
   $("matchInfo").hidden = !p;
   $("matchName").textContent = p?.name || "";
   $("per100").textContent = p ? format(p.rate) + " ккал на 100 г" : "";
+  groupUnits();
   updateUnit(savedWeight);
 }
 function chooseProduct(p) {
