@@ -3,7 +3,14 @@ const $ = (id) => document.getElementById(id);
 const { KEY, MEALS, dayKey, shiftDay, total, balance, portion } = Diary;
 const format = (n) =>
   n > 0 && n < 0.01 ? "< 0,01" : n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
-const clean = (text) => text.toLowerCase().replaceAll("ё", "е").trim().replace(/\s+/g, " ");
+const quickFoods = [
+  ["Яблоко", "apple", "Яблоко"],
+  ["Банан", "banana", "Банан"],
+  ["Яйцо варёное", "egg", "Яйцо"],
+  ["Гречка варёная", "grain", "Гречка"],
+  ["Куриная грудка варёная", "chicken", "Курица"],
+  ["Творог 5%", "curd", "Творог"],
+];
 const showError = (el, message = "") => {
   el.textContent = message;
   el.hidden = !message;
@@ -20,6 +27,7 @@ for (const el of document.querySelectorAll("[data-icon]")) el.outerHTML = icon(e
 for (const [i, label] of MEALS.entries()) $("meal").add(new Option(label, i));
 
 let data = Diary.read(null);
+let catalogue = Catalogue.create(foodGroups, []);
 let today = dayKey(),
   selected = today;
 let editing = null,
@@ -28,6 +36,7 @@ let editing = null,
 function load() {
   try {
     data = Diary.read(localStorage.getItem(KEY));
+    catalogue = Catalogue.create(foodGroups, data.entries);
     showError($("storageError"));
     return true;
   } catch {
@@ -45,6 +54,7 @@ function save(change, error) {
     if (!updated) return false;
     localStorage.setItem(KEY, JSON.stringify(updated));
     data = updated;
+    catalogue = Catalogue.create(foodGroups, data.entries);
     return true;
   } catch {
     showError(error, "Не удалось сохранить изменения. Проверьте свободное место и доступ к хранилищу.");
@@ -118,22 +128,13 @@ function render() {
     $("meals").append(block);
   });
   $("favorites").replaceChildren();
-  for (const [index, product] of foods.slice(0, 6).entries()) {
-    const quick = button("quickFood", () => openFood(undefined, catalogue()[index]));
-    const label = ["Яблоко", "Банан", "Яйцо", "Гречка", "Курица", "Творог"][index];
-    quick.innerHTML = foodArt(product[2]) + "<span>" + label + "</span>" + icon("plus");
+  for (const [name, art, label] of quickFoods) {
+    const quick = button("quickFood", () => openFood(undefined, catalogue.exact(name)));
+    quick.innerHTML = foodArt(art) + "<span>" + label + "</span>" + icon("plus");
     $("favorites").append(quick);
   }
 }
 
-function catalogue() {
-  const all = new Map(foods.map((p) => [clean(p[0]), p]));
-  for (const item of data.entries) {
-    const key = clean(item.name);
-    all.set(key, [item.name, item.rate, null, all.get(key)?.[3], true]);
-  }
-  return [...all.values()];
-}
 function autoMeal() {
   const hour = new Date().getHours();
   return hour < 11 ? 0 : hour < 16 ? 1 : hour < 18 ? 3 : 2;
@@ -149,55 +150,74 @@ function openFood(meal = autoMeal(), product = null, item = null) {
   $("remove").hidden = !item;
   $("meal").value = meal;
   $("grams").value = item ? String(item.grams).replace(".", ",") : "";
-  matched = item ? [item.name, item.rate, null, null, true] : product;
-  $("name").value = matched?.[0] || "";
-  $("rate").value = matched ? String(matched[1]).replace(".", ",") : "";
-  preview();
+  const initial = item ? { ...item, personal: true } : product;
+  $("name").value = initial?.name || "";
+  setMatch(initial);
   $("editor").showModal();
   $("editor").scrollTop = 0;
   const target = matched ? $("grams") : $("name");
   target.focus();
   target.select();
 }
-function productButtons(container, query, choose, max) {
+function productButtons(container, list, choose) {
   container.replaceChildren();
-  const words = clean(query).split(" ");
-  const list = catalogue().filter((p) => words.every((w) => clean(p[0] + " " + (p[3] || "")).includes(w)));
-  for (const p of list.slice(0, max)) {
+  const fragment = document.createDocumentFragment();
+  for (const p of list) {
     const btn = button("product", () => choose(p));
-    btn.innerHTML = "<span></span><b>" + format(p[1]) + " ккал</b>";
-    btn.firstChild.textContent = p[0];
-    container.append(btn);
+    btn.innerHTML = "<span></span><b>" + format(p.rate) + " ккал</b>";
+    btn.firstChild.textContent = p.name;
+    fragment.append(btn);
   }
-  if (!list.length) container.textContent = "Нет в списке. Укажите калорийность с упаковки.";
+  container.append(fragment);
+  container.scrollTop = 0;
+}
+function setMatch(p) {
+  matched = p;
+  $("rate").value = p ? String(p.rate).replace(".", ",") : "";
+  $("rateField").hidden = !!p || !$("name").value.trim();
+  $("matchInfo").hidden = !p;
+  $("matchName").textContent = p?.name || "";
+  $("per100").textContent = p ? format(p.rate) + " ккал на 100 г" : "";
+  $("hint").textContent = p
+    ? p.personal
+      ? "Значение из вашего дневника."
+      : "Примерная калорийность. Зависит от состава и приготовления."
+    : $("name").value.trim()
+      ? "Нет точного совпадения. Выберите подсказку или укажите ккал на 100 г один раз."
+      : "";
+  $("results").replaceChildren();
+  preview();
 }
 function chooseProduct(p) {
-  matched = p;
-  $("name").value = p[0];
-  $("rate").value = String(p[1]).replace(".", ",");
-  $("results").replaceChildren();
+  $("name").value = p.name;
+  setMatch(p);
   $("grams").focus();
-  preview();
 }
 function suggest() {
-  const query = clean($("name").value);
-  const exact = catalogue().find((p) => clean(p[0]) === query);
-  if (exact || matched) $("rate").value = exact ? String(exact[1]).replace(".", ",") : "";
-  matched = exact;
-  if (!query || exact) $("results").replaceChildren();
-  else productButtons($("results"), query, chooseProduct, 5);
-  preview();
+  const query = $("name").value.trim();
+  setMatch(catalogue.exact(query));
+  if (!query || matched) return;
+  const options = catalogue.search(query).slice(0, 6);
+  productButtons($("results"), options, chooseProduct);
+  if (!options.length) $("hint").textContent = "Нет в справочнике. Укажите калорийность с упаковки один раз.";
 }
+$("adjust").onclick = () => {
+  $("matchInfo").hidden = true;
+  $("rateField").hidden = false;
+  $("hint").textContent = "Укажите калорийность на 100 г. Это значение сохранится для следующих порций.";
+  $("rate").focus();
+  $("rate").select();
+};
 function currentPortion() {
-  return portion($("name").value, $("grams").value, $("rate").value, Number($("meal").value));
+  return portion(
+    matched?.name ?? $("name").value,
+    $("grams").value,
+    $("rate").value,
+    Number($("meal").value),
+  );
 }
 function preview() {
   showError($("foodError"));
-  $("hint").textContent = matched
-    ? matched[4]
-      ? "Калорийность из вашей записи. Можно изменить."
-      : "Примерная калорийность. Можно уточнить по упаковке."
-    : "Для своего продукта укажите ккал на 100 г.";
   try {
     const item = currentPortion();
     $("preview").textContent = "В порции " + format(total([item])) + " ккал";
@@ -209,8 +229,9 @@ $("name").oninput = suggest;
 $("name").onkeydown = (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
-    const first = $("results").querySelector("button");
-    if (first) first.click();
+    const options = $("results").querySelectorAll("button");
+    if (options.length === 1) options[0].click();
+    else if (options.length > 1) options[0].focus();
     else $("grams").focus();
   }
 };
@@ -303,8 +324,11 @@ $("history").onclick = () => {
 $("browse").onclick = () => {
   panel(
     "Все продукты",
-    '<label for="lookup">Поиск по названию</label><input id="lookup" type="search" placeholder="Продукт или блюдо"><button class="link" id="custom">+ Свой продукт</button><p>Примерные ккал на 100 г</p><div id="products"></div>',
+    '<label for="lookup">Поиск по названию</label><input id="lookup" type="search" placeholder="Продукт или блюдо"><select id="group" aria-label="Категория"></select><button class="link" id="custom">+ Свой продукт</button><p id="found" role="status"></p><div id="products"></div>',
   );
+  $("group").add(new Option("Все категории", ""));
+  $("group").add(new Option("Из дневника", "personal"));
+  for (const group of Object.keys(foodGroups)) $("group").add(new Option(group, group));
   const pick = (p) => {
     $("panel").close();
     openFood(undefined, p);
@@ -315,7 +339,13 @@ $("browse").onclick = () => {
     $("name").value = name.slice(0, 80);
     suggest();
   };
-  $("lookup").oninput = () => productButtons($("products"), $("lookup").value, pick);
+  $("group").onchange = $("lookup").oninput = () => {
+    const list = catalogue.search($("lookup").value, $("group").value);
+    $("found").textContent = list.length
+      ? "Найдено " + list.length + " · ккал на 100 г"
+      : "Нет совпадений в этой категории.";
+    productButtons($("products"), list, pick);
+  };
   $("lookup").oninput();
 };
 $("settings").onclick = () => {

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="core.js"></script>
     <script defer src="foods.js"></script>
+    <script defer src="catalogue.js"></script>
     <script defer src="art.js"></script>
     <script defer src="app.js"></script>
     <script defer src="install.js"></script>
@@ -146,18 +147,22 @@
           ><input
             id="name"
             maxlength="80"
-            placeholder="Например, яблоко"
+            placeholder="Например, гречка или манты"
             autocomplete="off"
             enterkeyhint="next"
           />
         </div>
         <div id="results"></div>
+        <div id="matchInfo" hidden>
+          <div><strong id="matchName"></strong><span id="per100"></span></div>
+          <button type="button" id="adjust" class="link">Уточнить</button>
+        </div>
         <div class="fields">
           <div>
             <label for="grams">Вес, г</label
             ><input id="grams" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="10" />
           </div>
-          <div>
+          <div id="rateField" hidden>
             <label for="rate">Ккал на 100 г</label
             ><input id="rate" inputmode="decimal" autocomplete="off" placeholder="С упаковки" maxlength="8" />
           </div>

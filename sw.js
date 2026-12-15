@@ -1,5 +1,5 @@
 const prefix = "dolka-" + self.registration.scope + "-";
-const version = prefix + "2";
+const version = prefix + "3";
 const files = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const files = [
   "./Manrope.ttf",
   "./core.js",
   "./foods.js",
+  "./catalogue.js",
   "./art.js",
   "./app.js",
   "./install.js",
@@ -25,7 +26,9 @@ async function prepare() {
   const missing = urls.filter((url) => !stored.has(url));
   if (missing.length) await cache.addAll(missing.map((url) => new Request(url, { cache: "reload" })));
 }
-self.addEventListener("install", (event) => event.waitUntil(prepare()));
+// После полной загрузки новая версия доступна при следующем открытии,
+// даже если старая вкладка ещё открыта. Текущую форму не перезагружаем.
+self.addEventListener("install", (event) => event.waitUntil(prepare().then(() => self.skipWaiting())));
 self.addEventListener("message", (event) => {
   if (event.data !== "check-offline" || !event.ports[0]) return;
   const report = (ready) => event.ports[0].postMessage(ready);

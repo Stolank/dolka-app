@@ -557,6 +557,36 @@ select:focus {
 .fields > div {
   min-width: 0;
 }
+.fields:has(#rateField[hidden]) {
+  grid-template-columns: 1fr;
+}
+#matchInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  background: #edf6e6;
+  color: #174936;
+  margin-top: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#per100 {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+}
+#adjust {
+  flex-shrink: 0;
+}
+#group {
+  margin-top: 10px;
+}
+#hint:empty {
+  display: none;
+}
 dialog p,
 #forDay,
 #days,
