@@ -611,6 +611,36 @@ select:focus {
 #hint:empty {
   display: none;
 }
+#vessels {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+#vessels legend {
+  font-size: 18px;
+  font-weight: 800;
+  padding: 0;
+}
+.vessel {
+  display: grid;
+  grid-template-columns: 24px 1fr 90px 24px;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+.vessel .icon {
+  color: var(--accent);
+}
+.vessel input {
+  font-size: 16px;
+  text-align: right;
+  height: 46px;
+}
+.vessel span {
+  color: var(--muted);
+}
 dialog p,
 #forDay,
 #days,

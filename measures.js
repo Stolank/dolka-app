@@ -683,7 +683,91 @@ const Measures = (() => {
     [112, "Шоколад тёмный 70%", "Шоколад молочный", "Шоколад белый"],
   ];
 
+  // Ещё 109 позиций раньше считались только поштучно. Оценки на 240 мл
+  // без утрамбовки, для крупных изделий — в нарезке. Ложки не добавляем.
+  const vesselPortions = [
+    [150, "Пельмени варёные", "Вареники с картошкой", "Тефтели", "Ролл Калифорния", "Ролл Филадельфия"],
+    [140, "Наггетсы куриные", "Рыбные палочки"],
+    [95, "Баурсаки"],
+    [130, "Курт"],
+    [145, "Устрицы"],
+    [165, "Анчоусы в масле"],
+  ];
+  const vesselPieces = [
+    [198, "Перец фаршированный", "Голубцы"],
+    [156, "Драники", "Хашбраун"],
+    [
+      150,
+      "Котлета",
+      "Котлета жареная из свинины и говядины",
+      "Котлета овощная",
+      "Котлета куриная",
+      "Куриная котлета жареная",
+      "Люля-кебаб из свинины и говядины",
+    ],
+    [
+      145,
+      "Шашлык из свинины",
+      "Шашлык из говядины",
+      "Стейк из говядины",
+      "Стейк рибай",
+      "Свиные рёбрышки",
+      "Свиная отбивная",
+    ],
+    [140, "Цыплёнок табака с овощами", "Куриные крылышки запечённые", "Стейк из тунца"],
+    [85, "Вяленая говядина"],
+    [180, "Яичница", "Сырок глазированный"],
+    [155, "Сырники", "Манты с мясом", "Манты с тыквой", "Хинкали с картошкой и луком", "Хинкали с мясом"],
+    [100, "Блины на молоке", "Гречневые блины", "Оладьи на кефире", "Панкейки", "Французские тосты"],
+    [145, "Блины с мясом", "Блины с творогом", "Блины с икрой", "Блины с лососем"],
+    [
+      120,
+      "Хачапури по-аджарски",
+      "Хачапури с сыром и зеленью",
+      "Самса с бараниной",
+      "Самса тандырная",
+      "Самса с тыквой",
+      "Самса с зеленью",
+      "Беляш",
+      "Чебурек с мясом",
+      "Пирожок печёный с картошкой",
+      "Пирог с мясом",
+      "Пирог с курицей",
+      "Ачма",
+    ],
+    [220, "Заливное из рыбы"],
+    [120, "Шаурма с курицей", "Буррито с говядиной", "Тако с говядиной", "Спринг-ролл жареный", "Корн-дог"],
+    [95, "Кесадилья с курицей", "Горячий сэндвич с сыром", "Гамбургер", "Чизбургер", "Хот-дог"],
+    [110, "Пицца Маргарита", "Пицца Пепперони", "Сырная пицца"],
+    [
+      40,
+      "Хлеб тостовый белый",
+      "Белый хлеб",
+      "Багет",
+      "Круассан",
+      "Булочка для бургера",
+      "Булочка пшеничная",
+    ],
+    [55, "Хлеб цельнозерновой", "Хлеб ржаной", "Пита", "Шелпек", "Лепёшка тандырная", "Наан", "Бейгл"],
+    [65, "Тортилья кукурузная", "Тортилья пшеничная", "Лаваш тонкий"],
+    [
+      85,
+      "Кукурузный хлеб",
+      "Булочка с корицей",
+      "Ватрушка",
+      "Банановый хлеб",
+      "Маффин с черникой",
+      "Кекс",
+      "Пончик с глазурью",
+    ],
+    [140, "Яблочный пирог", "Тыквенный пирог", "Чизкейк"],
+    [105, "Шоколадный торт", "Брауни", "Трубочка со сгущёнкой", "Батончик мюсли"],
+    [80, "Печенье сахарное", "Печенье овсяное", "Печенье с шоколадом"],
+    [70, "Крекер солёный", "Вафли венские"],
+    [55, "Зефир"],
+  ];
   const defaults = new Map();
+  const gramsPerCup = new Map();
   const pieceLabels = new Map();
   const volumeLabels = new Map();
   for (const [piece, ...names] of pieces) {
@@ -696,40 +780,54 @@ const Measures = (() => {
     }
   }
   const round = (n) => Math.round(n * 100) / 100;
-  function addVolumes(rows, label) {
+  function vesselWeight(name, ml) {
+    const cup = gramsPerCup.get(name);
+    return cup && round((cup * ml) / 240);
+  }
+  function addVolumes(rows, label, vesselsOnly = false) {
     for (const [source, ...names] of rows) {
       const [cup, tbsp = cup / 16, tsp = tbsp / 3] = Array.isArray(source) ? source : [source];
-      const vessels = {};
-      for (const [unit, ml] of Object.entries(vesselMl)) vessels[unit] = round((cup * ml) / 240);
       for (const name of names) {
+        gramsPerCup.set(name, cup);
         if (label) volumeLabels.set(name, label);
-        defaults.set(name, {
-          ...defaults.get(name),
-          tbsp: round(tbsp),
-          tsp: round(tsp),
-          glass: round((cup * 200) / 240),
-          largeGlass: round((cup * 250) / 240),
-          ...vessels,
-        });
+        const weights = defaults.get(name) || {};
+        for (const [unit, ml] of Object.entries(vesselMl)) weights[unit] = vesselWeight(name, ml);
+        if (!vesselsOnly)
+          Object.assign(weights, {
+            tbsp: round(tbsp),
+            tsp: round(tsp),
+            glass: round((cup * 200) / 240),
+            largeGlass: round((cup * 250) / 240),
+          });
+        defaults.set(name, weights);
       }
     }
   }
   addVolumes(volumes);
   addVolumes(chopped, "нарезка");
   addVolumes(grated, "тёртый продукт");
+  addVolumes(vesselPortions, "без утрамбовки", true);
+  addVolumes(vesselPieces, "нарезка", true);
 
-  function description(name, unit, grams) {
-    if (unit === "g" || grams !== defaults.get(name)?.[unit]) return "";
+  function description(name, unit, grams, ml = vesselMl[unit]) {
+    const standard = ml ? vesselWeight(name, ml) : defaults.get(name)?.[unit];
+    if (unit === "g" || grams !== standard) return "";
     return (unit === "piece" ? pieceLabels : volumeLabels).get(name) || "";
   }
 
-  function weight(name, unit, entries) {
+  function weight(name, unit, entries, ml = vesselMl[unit]) {
     if (unit === "g") return 1;
+    const standard = ml && vesselWeight(name, ml);
+    let calibrated;
     for (let i = entries.length - 1; i >= 0; i--) {
       const item = entries[i];
-      if (item.name === name && item.unit === unit) return item.unitGrams;
+      if (item.name !== name) continue;
+      const oldMl = item.unitMl ?? vesselMl[item.unit];
+      if (item.unit === unit && oldMl === ml) return item.unitGrams;
+      // Для своих блюд без справочного веса достаточно однажды взвесить одну меру.
+      if (ml && oldMl && !standard && !calibrated) calibrated = round((item.unitGrams * ml) / oldMl);
     }
-    return defaults.get(name)?.[unit];
+    return ml ? (standard ?? calibrated) : defaults.get(name)?.[unit];
   }
 
   const patterns = [
@@ -783,6 +881,6 @@ const Measures = (() => {
       );
   }
 
-  return { units, vesselMl, unitLabel, resolve, defaults, weight, description, parse, split };
+  return { units, vesselMl, vesselWeight, unitLabel, resolve, defaults, weight, description, parse, split };
 })();
 if (typeof module !== "undefined") module.exports = Measures;

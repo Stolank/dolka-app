@@ -4,9 +4,11 @@ const { KEY, MEALS, dayKey, shiftDay, total, balance, measuredPortion } = Diary;
 const inputNumber = (n) => String(n ?? "").replace(".", ",");
 function measureText(item) {
   if (!item.unit) return format(item.grams) + " г";
-  const note = Measures.description(item.name, item.unit, item.unitGrams);
+  const ml = item.unitMl ?? Measures.vesselMl[item.unit];
+  const note = Measures.description(item.name, item.unit, item.unitGrams, ml);
   const amount = format(item.amount) + " " + Measures.unitLabel(item.unit, item.amount);
-  return amount + " ≈ " + format(item.grams) + " г" + (note ? " · " + note : "");
+  const size = ml ? (item.amount === 1 ? " (" : " (по ") + format(ml) + " мл)" : "";
+  return amount + size + " ≈ " + format(item.grams) + " г" + (note ? " · " + note : "");
 }
 const format = (n) =>
   n > 0 && n < 0.01 ? "< 0,01" : n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -43,6 +45,7 @@ let editing = null,
   matched = null;
 let phrase = null;
 let batch = [];
+let formVolumes = Measures.vesselMl;
 function load() {
   try {
     data = Diary.read(localStorage.getItem(KEY));
@@ -148,6 +151,7 @@ function autoMeal() {
 }
 function openFood(meal = autoMeal(), product = null, item = null) {
   editing = item;
+  formVolumes = data.vesselMl ?? Measures.vesselMl;
   phrase = null;
   batch = [];
   formDay = selected;
@@ -184,6 +188,11 @@ function productButtons(container, list, choose) {
 function currentName() {
   return matched?.name ?? phrase?.name ?? $("name").value.trim();
 }
+function portionMl(name, unit) {
+  if (editing && editing.name === name && editing.unit === unit)
+    return editing.unitMl ?? Measures.vesselMl[unit];
+  return formVolumes[unit];
+}
 function groupUnits() {
   const select = $("unit");
   const selectedUnit = select.value;
@@ -191,7 +200,8 @@ function groupUnits() {
   manual.label = "Укажите вес одной меры";
   const ready = document.createDocumentFragment();
   for (const [unit, [label]] of Object.entries(Measures.units)) {
-    const automatic = !matched || Measures.weight(matched.name, unit, data.entries);
+    const automatic =
+      !matched || Measures.weight(matched.name, unit, data.entries, portionMl(matched.name, unit));
     (automatic ? ready : manual).append(new Option(label, unit));
   }
   select.replaceChildren(ready);
@@ -204,12 +214,12 @@ function updateUnit(savedWeight) {
   $("grams").placeholder = grams ? "100" : "1";
   $("weightField").hidden = grams;
   const name = currentName();
-  const volume = Measures.vesselMl[unit];
+  const volume = portionMl(name, unit);
   $("weightLabel").textContent = volume
     ? "Вес 1 " + Measures.units[unit][2] + " без посуды, г"
     : "Вес 1 " + Measures.units[unit][1] + ", г";
-  const weight = savedWeight ?? Measures.weight(name, unit, data.entries);
-  const note = Measures.description(name, unit, weight);
+  const weight = savedWeight ?? Measures.weight(name, unit, data.entries, volume);
+  const note = Measures.description(name, unit, weight, volume);
   $("unitGrams").value = inputNumber(weight);
   $("hint").textContent = !matched
     ? currentName()
@@ -224,10 +234,10 @@ function updateUnit(savedWeight) {
         ? "Значение из вашего дневника."
         : "Примерная калорийность. Зависит от состава и приготовления.";
   if (matched && volume && weight) {
-    const standard = Measures.defaults.get(name)?.[unit] === weight;
+    const standard = Measures.vesselWeight(name, volume) === weight;
     $("hint").textContent = standard
       ? "Примерный вес на " + volume + " мл" + (note ? " (" + note + ")" : "") + ". Его можно изменить."
-      : "Вес из вашего дневника. Его можно изменить.";
+      : "Вес по вашим записям на " + volume + " мл. Его можно изменить.";
   }
   preview();
 }
@@ -292,9 +302,10 @@ function currentPortions() {
       const part = Measures.parse(text);
       const food = part && Measures.resolve(catalogue, part.name, part.unit);
       if (!food) throw Error("Уточните название в «" + text + "» или добавьте этот продукт отдельно.");
-      const weight = Measures.weight(food.name, part.unit, data.entries);
+      const volume = formVolumes[part.unit];
+      const weight = Measures.weight(food.name, part.unit, data.entries, volume);
       if (!weight) throw Error("Для «" + food.name + "» укажите вес меры в отдельной записи.");
-      return measuredPortion(food.name, part.amount, part.unit, weight, food.rate, meal);
+      return measuredPortion(food.name, part.amount, part.unit, weight, food.rate, meal, volume);
     });
   }
   return [
@@ -305,6 +316,7 @@ function currentPortions() {
       $("unitGrams").value,
       $("rate").value,
       meal,
+      portionMl(currentName(), $("unit").value),
     ),
   ];
 }
@@ -484,21 +496,73 @@ $("browse").onclick = () => {
   $("lookup").oninput();
 };
 $("settings").onclick = () => {
+  const volumes = data.vesselMl ?? Measures.vesselMl;
+  const originalLimit = data.limit;
+  const labels = { plate: "Тарелка", mug: "Кружка", ladle: "Половник" };
+  const shapes = {
+    plate: "M2 10h20c-1 5-5 8-10 8S3 15 2 10ZM8 20h8M8 6c-1-1 1-2 0-3m5 3c-1-1 1-2 0-3",
+    mug: "M3 7h14v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h2a3 3 0 0 1 0 6h-2M7 4V2m5 2V2",
+    ladle: "M2 14h12a6 6 0 1 1-12 0ZM14 14l5-11a1.7 1.7 0 0 1 3 1.5L21 7",
+  };
+  const rows = Object.keys(labels)
+    .map(
+      (unit) =>
+        `<label class="vessel" for="${unit}Ml">
+      <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${shapes[unit]}"/></svg>
+      ${labels[unit]}
+      <input id="${unit}Ml" inputmode="numeric" autocomplete="off" aria-describedby="volumeNote">
+      <span>мл</span>
+    </label>`,
+    )
+    .join("");
   panel(
     "Настройки",
-    '<form id="preferences"><label for="goal">Дневной лимит, ккал</label><input id="goal" inputmode="numeric" maxlength="5"><p>Применяется ко всем дням. По умолчанию 1 600 ккал.</p><p id="settingsError" class="error" hidden></p><button class="primary">Сохранить</button></form><h3>Хранение данных</h3><p>Дневник доступен только на этом устройстве. При очистке данных сайта записи удалятся.</p><button class="link" id="showInstall">Установка и работа без сети</button>',
+    `<form id="preferences">
+       <label for="goal">Дневной лимит, ккал</label><input id="goal" inputmode="numeric" maxlength="5">
+       <p>Применяется ко всем дням. По умолчанию 1 600 ккал.</p>
+       <fieldset id="vessels">
+         <legend>Моя посуда</legend>
+         <p id="volumeNote">Укажите, сколько обычно наливаете. Эти объёмы применятся только к новым порциям.</p>
+         ${rows}
+       </fieldset>
+       <p id="settingsError" class="error" role="alert" hidden></p>
+       <button class="primary">Сохранить</button>
+     </form>
+     <h3>Хранение данных</h3><p>Дневник доступен только на этом устройстве. При очистке данных сайта записи удалятся.</p>
+     <button class="link" id="showInstall">Установка и работа без сети</button>`,
   );
   $("showInstall").onclick = () => {
     $("panel").close();
     $("installInfo").click();
   };
-  $("goal").value = data.limit;
+  $("goal").value = originalLimit;
+  for (const unit of Object.keys(labels)) $(unit + "Ml").value = volumes[unit];
   $("preferences").onsubmit = (e) => {
     e.preventDefault();
     const limit = Number($("goal").value);
     if (!/^\d{1,5}$/.test($("goal").value) || !limit)
       return showError($("settingsError"), "Введите целое число от 1 до 99 999.");
-    if (save((current) => ({ ...current, limit }), $("settingsError"))) {
+    const vesselMl = {};
+    for (const unit of Object.keys(labels)) {
+      const field = $(unit + "Ml");
+      const value = field.value.trim();
+      if (!/^\d+$/.test(value) || !Diary.validMl(Number(value))) {
+        field.focus();
+        return showError($("settingsError"), labels[unit] + " — введите целое число от 1 до 10 000 мл.");
+      }
+      vesselMl[unit] = Number(value);
+    }
+    if (
+      save((current) => {
+        const latest = current.vesselMl ?? Measures.vesselMl;
+        if (
+          current.limit !== originalLimit ||
+          Object.keys(labels).some((key) => latest[key] !== volumes[key])
+        )
+          return showError($("settingsError"), "Настройки изменились в другой вкладке. Откройте их заново.");
+        return { ...current, limit, vesselMl };
+      }, $("settingsError"))
+    ) {
       $("panel").close();
       render();
     }

@@ -35,7 +35,13 @@ const Diary = (() => {
     return { name: name.trim(), grams, rate, meal };
   }
 
-  function measuredPortion(name, amount, unit, unitGrams, rate, meal) {
+  function validMl(value) {
+    return Number.isInteger(value) && value >= 1 && value <= 10000;
+  }
+
+  function measuredPortion(name, amount, unit, unitGrams, rate, meal, unitMl) {
+    if (unitMl !== undefined && (!["plate", "mug", "ladle"].includes(unit) || !validMl(unitMl)))
+      throw Error("Проверьте объём посуды.");
     if (unit === "g") return portion(name, amount, rate, meal);
     if (!["piece", "tsp", "tbsp", "glass", "largeGlass", "plate", "mug", "ladle"].includes(unit))
       throw Error("Выберите единицу измерения.");
@@ -44,7 +50,9 @@ const Diary = (() => {
     if (amount === null) throw Error("Введите положительное количество с точностью до двух знаков.");
     if (unitGrams === null) throw Error("Укажите вес одной меры в граммах.");
     const grams = Math.round((Math.round(amount * 100) * Math.round(unitGrams * 100)) / 100) / 100;
-    return { ...portion(name, grams, rate, meal), amount, unit, unitGrams };
+    const result = { ...portion(name, grams, rate, meal), amount, unit, unitGrams };
+    if (unitMl !== undefined) result.unitMl = unitMl;
+    return result;
   }
 
   // Целые миллионные доли ккал. Округляем только при выводе.
@@ -67,6 +75,11 @@ const Diary = (() => {
     const data = JSON.parse(raw);
     if (!Number.isInteger(data.limit) || data.limit < 1 || data.limit > 99999 || !Array.isArray(data.entries))
       throw Error("Неверный формат");
+    if (
+      data.vesselMl !== undefined &&
+      !["plate", "mug", "ladle"].every((key) => validMl(data.vesselMl?.[key]))
+    )
+      throw Error("Неверный объём посуды");
     const ids = new Set();
     for (const item of data.entries) {
       if (
@@ -87,6 +100,7 @@ const Diary = (() => {
           item.unitGrams,
           item.rate,
           item.meal,
+          item.unitMl,
         );
         if (saved.grams !== item.grams || item.unit === "g") throw Error("Неверный вес порции");
         Object.assign(item, saved);
@@ -102,6 +116,7 @@ const Diary = (() => {
     dayKey,
     shiftDay,
     decimal,
+    validMl,
     portion,
     measuredPortion,
     energy,
