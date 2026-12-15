@@ -19,6 +19,7 @@
     <script defer src="core.js"></script>
     <script defer src="foods.js"></script>
     <script defer src="catalogue.js"></script>
+    <script defer src="measures.js"></script>
     <script defer src="art.js"></script>
     <script defer src="app.js"></script>
     <script defer src="install.js"></script>
@@ -147,7 +148,7 @@
           ><input
             id="name"
             maxlength="80"
-            placeholder="Например, гречка или манты"
+            placeholder="Например, 2 яйца и 1 яблоко"
             autocomplete="off"
             enterkeyhint="next"
           />
@@ -157,10 +158,27 @@
           <div><strong id="matchName"></strong><span id="per100"></span></div>
           <button type="button" id="adjust" class="link">Уточнить</button>
         </div>
-        <div class="fields">
+        <div id="batch" hidden></div>
+        <div class="fields" id="amountFields">
           <div>
-            <label for="grams">Вес, г</label
+            <label for="grams">Количество</label
             ><input id="grams" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="10" />
+          </div>
+          <div>
+            <label for="unit">Единица</label
+            ><select id="unit"></select>
+          </div>
+        </div>
+        <div class="fields" id="details">
+          <div id="weightField" hidden>
+            <label for="unitGrams" id="weightLabel">Вес одной меры, г</label>
+            <input
+              id="unitGrams"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="Вес в граммах"
+              maxlength="10"
+            />
           </div>
           <div id="rateField" hidden>
             <label for="rate">Ккал на 100 г</label

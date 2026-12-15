@@ -35,6 +35,18 @@ const Diary = (() => {
     return { name: name.trim(), grams, rate, meal };
   }
 
+  function measuredPortion(name, amount, unit, unitGrams, rate, meal) {
+    if (unit === "g") return portion(name, amount, rate, meal);
+    if (!["piece", "tsp", "tbsp", "glass", "largeGlass"].includes(unit))
+      throw Error("Выберите единицу измерения.");
+    amount = decimal(amount, 0.01, 50000);
+    unitGrams = decimal(unitGrams, 0.01, 50000);
+    if (amount === null) throw Error("Введите положительное количество с точностью до двух знаков.");
+    if (unitGrams === null) throw Error("Укажите вес одной меры в граммах.");
+    const grams = Math.round((Math.round(amount * 100) * Math.round(unitGrams * 100)) / 100) / 100;
+    return { ...portion(name, grams, rate, meal), amount, unit, unitGrams };
+  }
+
   // Целые миллионные доли ккал. Округляем только при выводе.
   function energy(item) {
     return Math.round(item.grams * 100) * Math.round(item.rate * 100);
@@ -67,10 +79,35 @@ const Diary = (() => {
         throw Error("Запись повреждена");
       ids.add(item.id);
       Object.assign(item, portion(item.name, item.grams, item.rate, item.meal));
+      if (item.unit != null) {
+        const saved = measuredPortion(
+          item.name,
+          item.amount,
+          item.unit,
+          item.unitGrams,
+          item.rate,
+          item.meal,
+        );
+        if (saved.grams !== item.grams || item.unit === "g") throw Error("Неверный вес порции");
+        Object.assign(item, saved);
+      }
     }
     return data;
   }
 
-  return { LIMIT, KEY, MEALS, dayKey, shiftDay, decimal, portion, energy, total, balance, read };
+  return {
+    LIMIT,
+    KEY,
+    MEALS,
+    dayKey,
+    shiftDay,
+    decimal,
+    portion,
+    measuredPortion,
+    energy,
+    total,
+    balance,
+    read,
+  };
 })();
 if (typeof module !== "undefined") module.exports = Diary;

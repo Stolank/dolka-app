@@ -1,6 +1,11 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { KEY, MEALS, dayKey, shiftDay, total, balance, portion } = Diary;
+const { KEY, MEALS, dayKey, shiftDay, total, balance, measuredPortion } = Diary;
+const inputNumber = (n) => String(n ?? "").replace(".", ",");
+const measureText = (item) =>
+  item.unit
+    ? format(item.amount) + " " + Measures.units[item.unit][1] + " ≈ " + format(item.grams) + " г"
+    : format(item.grams) + " г";
 const format = (n) =>
   n > 0 && n < 0.01 ? "< 0,01" : n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 const quickFoods = [
@@ -25,6 +30,7 @@ function button(style, action) {
 $("defs").innerHTML = drawings.defs;
 for (const el of document.querySelectorAll("[data-icon]")) el.outerHTML = icon(el.dataset.icon);
 for (const [i, label] of MEALS.entries()) $("meal").add(new Option(label, i));
+for (const [unit, [label]] of Object.entries(Measures.units)) $("unit").add(new Option(label, unit));
 
 let data = Diary.read(null);
 let catalogue = Catalogue.create(foodGroups, []);
@@ -33,6 +39,8 @@ let today = dayKey(),
 let editing = null,
   formDay,
   matched = null;
+let phrase = null;
+let batch = [];
 function load() {
   try {
     data = Diary.read(localStorage.getItem(KEY));
@@ -115,14 +123,11 @@ function render() {
     block.append(add);
     for (const item of group) {
       const btn = button("entry", () => openFood(i, null, item));
-      btn.innerHTML =
-        "<span></span><b>" +
-        format(item.grams) +
-        " г · " +
-        format(total([item])) +
-        " ккал</b>" +
-        icon("edit");
+      btn.innerHTML = "<span></span><b>" + format(total([item])) + " ккал</b>" + icon("edit");
       btn.firstChild.textContent = item.name;
+      const serving = document.createElement("small");
+      serving.textContent = measureText(item);
+      btn.firstChild.append(serving);
       block.append(btn);
     }
     $("meals").append(block);
@@ -141,6 +146,8 @@ function autoMeal() {
 }
 function openFood(meal = autoMeal(), product = null, item = null) {
   editing = item;
+  phrase = null;
+  batch = [];
   formDay = selected;
   $("foodForm").reset();
   $("results").replaceChildren();
@@ -149,10 +156,11 @@ function openFood(meal = autoMeal(), product = null, item = null) {
   $("save").textContent = item ? "Сохранить изменения" : "Добавить в дневник";
   $("remove").hidden = !item;
   $("meal").value = meal;
-  $("grams").value = item ? String(item.grams).replace(".", ",") : "";
+  $("unit").value = item?.unit ?? "g";
+  $("grams").value = inputNumber(item?.amount ?? item?.grams);
   const initial = item ? { ...item, personal: true } : product;
   $("name").value = initial?.name || "";
-  setMatch(initial);
+  setMatch(initial, item?.unitGrams);
   $("editor").showModal();
   $("editor").scrollTop = 0;
   const target = matched ? $("grams") : $("name");
@@ -171,30 +179,69 @@ function productButtons(container, list, choose) {
   container.append(fragment);
   container.scrollTop = 0;
 }
-function setMatch(p) {
+function currentName() {
+  return matched?.name ?? phrase?.name ?? $("name").value.trim();
+}
+function updateUnit(savedWeight) {
+  const unit = $("unit").value;
+  const grams = unit === "g";
+  $("grams").placeholder = grams ? "100" : "1";
+  $("weightField").hidden = grams;
+  $("weightLabel").textContent = "Вес 1 " + Measures.units[unit][1] + ", г";
+  const weight = savedWeight ?? Measures.weight(currentName(), unit, data.entries);
+  $("unitGrams").value = inputNumber(weight);
+  $("hint").textContent = !matched
+    ? currentName()
+      ? "Выберите продукт из подсказок или укажите ккал на 100 г."
+      : ""
+    : !grams
+      ? weight
+        ? "Проверьте примерный вес одной меры. Его можно изменить."
+        : "Укажите вес одной меры. Дневник запомнит его для этого продукта."
+      : matched.personal
+        ? "Значение из вашего дневника."
+        : "Примерная калорийность. Зависит от состава и приготовления.";
+  preview();
+}
+function setMatch(p, savedWeight) {
   matched = p;
+  $("batch").hidden = !batch.length;
+  $("amountFields").hidden = $("details").hidden = !!batch.length;
+  $("results").replaceChildren();
+  if (batch.length) {
+    $("matchInfo").hidden = true;
+    $("hint").textContent = "Примерный вес. После сохранения каждую запись можно изменить отдельно.";
+    preview();
+    return;
+  }
   $("rate").value = p ? String(p.rate).replace(".", ",") : "";
   $("rateField").hidden = !!p || !$("name").value.trim();
   $("matchInfo").hidden = !p;
   $("matchName").textContent = p?.name || "";
   $("per100").textContent = p ? format(p.rate) + " ккал на 100 г" : "";
-  $("hint").textContent = p
-    ? p.personal
-      ? "Значение из вашего дневника."
-      : "Примерная калорийность. Зависит от состава и приготовления."
-    : $("name").value.trim()
-      ? "Нет точного совпадения. Выберите подсказку или укажите ккал на 100 г один раз."
-      : "";
-  $("results").replaceChildren();
-  preview();
+  updateUnit(savedWeight);
 }
 function chooseProduct(p) {
+  phrase = null;
   $("name").value = p.name;
   setMatch(p);
   $("grams").focus();
 }
 function suggest() {
-  const query = $("name").value.trim();
+  const text = $("name").value.trim();
+  const parts = Measures.split(text);
+  batch = parts.length > 1 ? parts : [];
+  const previous = phrase;
+  phrase = batch.length ? null : Measures.parse(text);
+  if (phrase) {
+    $("unit").value = phrase.unit;
+    $("grams").value = phrase.amount;
+  } else if (previous) {
+    $("unit").value = "g";
+    $("grams").value = "";
+  }
+  if (batch.length) return setMatch(null);
+  const query = phrase?.name ?? text;
   setMatch(catalogue.exact(query));
   if (!query || matched) return;
   const options = catalogue.search(query).slice(0, 6);
@@ -208,50 +255,105 @@ $("adjust").onclick = () => {
   $("rate").focus();
   $("rate").select();
 };
-function currentPortion() {
-  return portion(
-    matched?.name ?? $("name").value,
-    $("grams").value,
-    $("rate").value,
-    Number($("meal").value),
-  );
+function currentPortions() {
+  const meal = Number($("meal").value);
+  if (batch.length) {
+    if (editing) throw Error("При редактировании укажите один продукт.");
+    return batch.map((text) => {
+      const part = Measures.parse(text);
+      const food = part && catalogue.exact(part.name);
+      if (!food) throw Error("Уточните название в «" + text + "» или добавьте этот продукт отдельно.");
+      const weight = Measures.weight(food.name, part.unit, data.entries);
+      if (!weight) throw Error("Для «" + food.name + "» укажите вес меры в отдельной записи.");
+      return measuredPortion(food.name, part.amount, part.unit, weight, food.rate, meal);
+    });
+  }
+  return [
+    measuredPortion(
+      currentName(),
+      $("grams").value,
+      $("unit").value,
+      $("unitGrams").value,
+      $("rate").value,
+      meal,
+    ),
+  ];
 }
 function preview() {
   showError($("foodError"));
+  $("batch").replaceChildren();
   try {
-    const item = currentPortion();
-    $("preview").textContent = "В порции " + format(total([item])) + " ккал";
-  } catch {
+    const items = currentPortions();
+    if (batch.length) {
+      for (const item of items) {
+        const row = document.createElement("div");
+        const name = document.createElement("span");
+        name.textContent = item.name;
+        const serving = document.createElement("small");
+        serving.textContent = measureText(item);
+        name.append(serving);
+        const energy = document.createElement("b");
+        energy.textContent = format(total([item])) + " ккал";
+        row.append(name, energy);
+        $("batch").append(row);
+      }
+    }
+    const prefix = batch.length
+      ? "Всего "
+      : items[0].unit
+        ? "≈ " + format(items[0].grams) + " г · "
+        : "В порции ";
+    $("preview").textContent = prefix + format(total(items)) + " ккал";
+  } catch (err) {
     $("preview").textContent = "";
+    if (batch.length) $("batch").textContent = err.message;
   }
 }
 $("name").oninput = suggest;
 $("name").onkeydown = (e) => {
   if (e.key === "Enter") {
     e.preventDefault();
+    if (batch.length) return $("save").focus();
     const options = $("results").querySelectorAll("button");
     if (options.length === 1) options[0].click();
     else if (options.length > 1) options[0].focus();
     else $("grams").focus();
   }
 };
-$("grams").oninput = preview;
+function detachPhrase() {
+  if (!phrase) return;
+  $("name").value = currentName();
+  phrase = null;
+}
+$("grams").oninput = () => {
+  detachPhrase();
+  preview();
+};
+$("unit").onchange = () => {
+  detachPhrase();
+  updateUnit();
+};
+$("unitGrams").oninput = preview;
 $("rate").oninput = preview;
-for (const id of ["grams", "rate", "meal"]) $(id).onfocus = () => $("results").replaceChildren();
+for (const id of ["grams", "unit", "unitGrams", "rate", "meal"])
+  $(id).onfocus = () => $("results").replaceChildren();
 
-function commitEntry(item) {
-  const id = editing?.id || Date.now() + "-" + Math.random().toString(36).slice(2);
-  const entry = { ...item, id, day: formDay };
+function commitEntry(items) {
+  const additions = (items || []).map((item) => ({
+    ...item,
+    id: editing?.id || Date.now() + "-" + Math.random().toString(36).slice(2),
+    day: formDay,
+  }));
   const saved = save((current) => {
     const entries = [...current.entries];
     if (editing) {
-      const index = entries.findIndex((e) => e.id === id);
+      const index = entries.findIndex((e) => e.id === editing.id);
       if (JSON.stringify(entries[index]) !== JSON.stringify(editing)) {
         return showError($("foodError"), "Запись уже изменена. Закройте форму и откройте запись заново.");
       }
-      if (item) entries[index] = entry;
+      if (items) entries[index] = additions[0];
       else entries.splice(index, 1);
-    } else entries.push(entry);
+    } else entries.push(...additions);
     return { ...current, entries };
   }, $("foodError"));
   if (saved) {
@@ -263,13 +365,13 @@ function commitEntry(item) {
 $("foodForm").onsubmit = (e) => {
   e.preventDefault();
   if (!$("editor").open) return;
-  let item;
+  let items;
   try {
-    item = currentPortion();
+    items = currentPortions();
   } catch (err) {
     return showError($("foodError"), err.message);
   }
-  commitEntry(item);
+  commitEntry(items);
 };
 $("remove").onclick = () => {
   if (editing && confirm("Удалить запись «" + editing.name + "»?")) commitEntry(null);

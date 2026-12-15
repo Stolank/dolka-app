@@ -557,8 +557,32 @@ select:focus {
 .fields > div {
   min-width: 0;
 }
-.fields:has(#rateField[hidden]) {
+#details:has(> [hidden]) {
   grid-template-columns: 1fr;
+}
+#amountFields {
+  grid-template-columns: minmax(0, 1fr) minmax(155px, 1.35fr);
+}
+#batch > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#batch b {
+  white-space: nowrap;
+  color: var(--accent);
+}
+#batch small,
+.entry small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 3px;
 }
 #matchInfo {
   display: flex;
