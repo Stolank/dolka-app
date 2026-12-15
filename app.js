@@ -5,7 +5,7 @@ const inputNumber = (n) => String(n ?? "").replace(".", ",");
 function measureText(item) {
   if (!item.unit) return format(item.grams) + " г";
   const note = Measures.description(item.name, item.unit, item.unitGrams);
-  const amount = format(item.amount) + " " + Measures.units[item.unit][1];
+  const amount = format(item.amount) + " " + Measures.unitLabel(item.unit, item.amount);
   return amount + " ≈ " + format(item.grams) + " г" + (note ? " · " + note : "");
 }
 const format = (n) =>
@@ -203,9 +203,13 @@ function updateUnit(savedWeight) {
   const grams = unit === "g";
   $("grams").placeholder = grams ? "100" : "1";
   $("weightField").hidden = grams;
-  $("weightLabel").textContent = "Вес 1 " + Measures.units[unit][1] + ", г";
-  const weight = savedWeight ?? Measures.weight(currentName(), unit, data.entries);
-  const note = Measures.description(currentName(), unit, weight);
+  const name = currentName();
+  const volume = Measures.vesselMl[unit];
+  $("weightLabel").textContent = volume
+    ? "Вес 1 " + Measures.units[unit][2] + " без посуды, г"
+    : "Вес 1 " + Measures.units[unit][1] + ", г";
+  const weight = savedWeight ?? Measures.weight(name, unit, data.entries);
+  const note = Measures.description(name, unit, weight);
   $("unitGrams").value = inputNumber(weight);
   $("hint").textContent = !matched
     ? currentName()
@@ -219,6 +223,12 @@ function updateUnit(savedWeight) {
       : matched.personal
         ? "Значение из вашего дневника."
         : "Примерная калорийность. Зависит от состава и приготовления.";
+  if (matched && volume && weight) {
+    const standard = Measures.defaults.get(name)?.[unit] === weight;
+    $("hint").textContent = standard
+      ? "Примерный вес на " + volume + " мл" + (note ? " (" + note + ")" : "") + ". Его можно изменить."
+      : "Вес из вашего дневника. Его можно изменить.";
+  }
   preview();
 }
 function setMatch(p, savedWeight) {
@@ -261,7 +271,7 @@ function suggest() {
   }
   if (batch.length) return setMatch(null);
   const query = phrase?.name ?? text;
-  setMatch(catalogue.exact(query));
+  setMatch(Measures.resolve(catalogue, query, $("unit").value));
   if (!query || matched) return;
   const options = catalogue.search(query).slice(0, 6);
   productButtons($("results"), options, chooseProduct);
@@ -280,7 +290,7 @@ function currentPortions() {
     if (editing) throw Error("При редактировании укажите один продукт.");
     return batch.map((text) => {
       const part = Measures.parse(text);
-      const food = part && catalogue.exact(part.name);
+      const food = part && Measures.resolve(catalogue, part.name, part.unit);
       if (!food) throw Error("Уточните название в «" + text + "» или добавьте этот продукт отдельно.");
       const weight = Measures.weight(food.name, part.unit, data.entries);
       if (!weight) throw Error("Для «" + food.name + "» укажите вес меры в отдельной записи.");
@@ -350,6 +360,10 @@ $("grams").oninput = () => {
 };
 $("unit").onchange = () => {
   detachPhrase();
+  if (!matched && !$("rate").value) {
+    const food = Measures.resolve(catalogue, currentName(), $("unit").value);
+    if (food) return setMatch(food);
+  }
   updateUnit();
 };
 $("unitGrams").oninput = preview;

@@ -8,7 +8,25 @@ const Measures = (() => {
     tsp: ["Чайн. ложки", "ч. л."],
     glass: ["Стакан 200 мл", "стак. 200 мл"],
     largeGlass: ["Стакан 250 мл", "стак. 250 мл"],
+    plate: ["Тарелки", "тарелка", "тарелки", "тарелок"],
+    mug: ["Кружки", "кружка", "кружки", "кружек"],
+    ladle: ["Половники", "половник", "половника", "половников"],
   };
+  // Принятые для дневника объёмы. Пользователь может уточнить вес своей порции.
+  const vesselMl = { plate: 300, mug: 300, ladle: 150 };
+  // Обычный поиск «суп» остаётся неоднозначным. Личная запись всегда приоритетнее.
+  function resolve(catalogue, name, unit) {
+    const found = catalogue.exact(name);
+    if (found || !vesselMl[unit] || !/^супа?$/i.test(name.trim())) return found;
+    return catalogue.exact("суп") || catalogue.exact("Куриный суп");
+  }
+  const plurals = new Intl.PluralRules("ru");
+  function unitLabel(unit, amount) {
+    const [, one, few, many] = units[unit];
+    if (!few) return one;
+    const form = plurals.select(amount);
+    return form === "one" ? one : form === "many" ? many : few;
+  }
 
   // Съедобная часть одной штуки. Для домашней выпечки и блюд это примеры порций.
   const pieces = [
@@ -681,6 +699,8 @@ const Measures = (() => {
   function addVolumes(rows, label) {
     for (const [source, ...names] of rows) {
       const [cup, tbsp = cup / 16, tsp = tbsp / 3] = Array.isArray(source) ? source : [source];
+      const vessels = {};
+      for (const [unit, ml] of Object.entries(vesselMl)) vessels[unit] = round((cup * ml) / 240);
       for (const name of names) {
         if (label) volumeLabels.set(name, label);
         defaults.set(name, {
@@ -689,6 +709,7 @@ const Measures = (() => {
           tsp: round(tsp),
           glass: round((cup * 200) / 240),
           largeGlass: round((cup * 250) / 240),
+          ...vessels,
         });
       }
     }
@@ -712,6 +733,9 @@ const Measures = (() => {
   }
 
   const patterns = [
+    ["plate", /^тарел(?:к[аиу]|ок)/i],
+    ["mug", /^круж(?:к[аиу]|ек)/i],
+    ["ladle", /^(?:половник|черпак)(?:а|и|ов)?/i],
     ["largeGlass", /^(?:стакан(?:а|ов|ы)?|стак\.?)\s*(?:по\s+)?250\s*мл/i],
     ["glass", /^(?:стакан(?:а|ов|ы)?|стак\.?)(?:\s*(?:по\s+)?200\s*мл)?/i],
     ["tsp", /^(?:чайны[ех]|чайная|чайную|ч(?:айн)?\.?)\s*лож(?:ка|ки|ку|ек)|^ч\.?\s*л\.?/i],
@@ -730,7 +754,7 @@ const Measures = (() => {
   }
   function parse(text) {
     text = text.trim().replace(/\s+/g, " ");
-    if (/^(?:стакан|ложка|чайная ложка|столовая ложка)\s/i.test(text)) {
+    if (/^(?:стакан|ложка|чайная ложка|столовая ложка|тарелк[ау]|кружк[ау]|половник|черпак)\s/i.test(text)) {
       const parsed = readUnit(text);
       if (parsed?.name) return { ...parsed, amount: "1" };
     }
@@ -750,10 +774,15 @@ const Measures = (() => {
 
   function split(text) {
     // Не разделять десятичные дроби, жирность молока или объём стакана.
-    if (!/^\s*\d/.test(text)) return [text];
-    return text.trim().split(/(?:\s*[,;+]\s+|\s+(?:и\s+)?)(?=\d+(?:[.,]\d+)?\s+(?!мл(?:\s|$))[а-яё])/iu);
+    if (!/^\s*(?:\d|(?:тарелк[ау]|кружк[ау]|половник|черпак)\s)/iu.test(text)) return [text];
+    return text
+      .trim()
+      .split(/(?:\s*[,;+]\s+|\s+и\s+)(?=(?:тарелк[ау]|кружк[ау]|половник|черпак)\s)/iu)
+      .flatMap((part) =>
+        part.split(/(?:\s*[,;+]\s+|\s+(?:и\s+)?)(?=\d+(?:[.,]\d+)?\s+(?!мл(?:\s|$))[а-яё])/iu),
+      );
   }
 
-  return { units, defaults, weight, description, parse, split };
+  return { units, vesselMl, unitLabel, resolve, defaults, weight, description, parse, split };
 })();
 if (typeof module !== "undefined") module.exports = Measures;

@@ -37,7 +37,7 @@ const Diary = (() => {
 
   function measuredPortion(name, amount, unit, unitGrams, rate, meal) {
     if (unit === "g") return portion(name, amount, rate, meal);
-    if (!["piece", "tsp", "tbsp", "glass", "largeGlass"].includes(unit))
+    if (!["piece", "tsp", "tbsp", "glass", "largeGlass", "plate", "mug", "ladle"].includes(unit))
       throw Error("Выберите единицу измерения.");
     amount = decimal(amount, 0.01, 50000);
     unitGrams = decimal(unitGrams, 0.01, 50000);
