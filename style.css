@@ -358,6 +358,7 @@ h2 {
   font-weight: 800;
 }
 #voiceExample,
+#voiceTotals,
 #voiceReview {
   background: #eff7e6;
   color: var(--accent);
@@ -365,10 +366,37 @@ h2 {
   border-radius: 16px;
   margin: 14px 0;
 }
-#voiceDay {
+#voiceExample span {
   display: block;
   font-size: 14px;
   margin-top: 8px;
+}
+#voiceDay {
+  color: var(--muted);
+}
+#voiceTotals > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+#voiceTotals > div + div {
+  border-top: 1px solid #17634433;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+#voiceTotals strong {
+  font-size: 18px;
+}
+#voiceTotals.over {
+  background: #fff1e9;
+  color: #913717;
+}
+#voiceAgain {
+  display: flex;
+  margin: 8px auto 0;
 }
 #voiceText {
   font-size: 18px;

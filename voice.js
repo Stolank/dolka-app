@@ -9,34 +9,38 @@ const Voice = (() => {
   let playback = null;
   function stopReply() {
     if (!playback) return;
-    const context = playback;
+    const { context, button } = playback;
     playback = null;
     context.close().catch(() => {});
-    $("playReply").textContent = "Повторить итог";
+    button.textContent = "Повторить итог";
   }
-  async function playReply(context = null) {
+  async function playReply(context = null, summary = null) {
     stopReply();
-    $("replyError").hidden = true;
+    if (!summary) $("replyError").hidden = true;
+    const button = summary ? action : $("playReply");
     try {
       context ??= new AudioContext();
-      playback = context;
-      $("playReply").textContent = "Остановить звук";
-      const lines = CalorieReply.sentences(total(lastAdded), balance(entriesFor(selected), data.limit));
+      playback = { context, button };
+      button.textContent = "Остановить звук";
+      const lines = summary
+        ? CalorieReply.sentences(null, summary)
+        : CalorieReply.sentences(total(lastAdded), balance(entriesFor(selected), data.limit));
       await context.resume();
-      if (context !== playback) return;
+      if (context !== playback?.context) return;
       const buffer = await CalorieReply.assemble(context, lines);
-      if (context !== playback) return;
+      if (context !== playback?.context) return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
       source.onended = () => {
-        if (context === playback) stopReply();
+        if (context === playback?.context) stopReply();
       };
       source.start();
     } catch {
-      if (playback !== context) return;
+      if (context && playback?.context !== context) return;
       stopReply();
-      $("replyError").hidden = false;
+      if (summary) $("voiceStatus").textContent = "Не удалось озвучить итог. Попробуйте ещё раз.";
+      else $("replyError").hidden = false;
     }
   }
   function announce(added, context) {
@@ -54,24 +58,57 @@ const Voice = (() => {
     "click",
     (event) => {
       const button = event.target.closest("button");
-      if (button && button !== $("playReply")) stopReply();
+      if (button && button !== playback?.button) stopReply();
     },
     true,
   );
   const packageMessage =
     "Один раз скачайте пакет через интернет. Затем речь распознаётся на телефоне без сети. Аудио не сохраняется и не отправляется.";
   function show(state, message, label, callback) {
+    const answering = state === "answer";
     dialog.dataset.state = state;
+    $("voiceTitle").textContent = answering ? "Итог за сегодня" : "Голосовой ввод";
+    $("voiceExample").hidden = answering;
+    $("voiceTotals").hidden = !answering;
+    $("voiceType").hidden = answering;
+    $("voiceAgain").hidden = !answering;
     $("voiceStatus").textContent = message;
     action.hidden = !label;
     action.disabled = !callback;
     action.textContent = label || "";
     action.onclick = callback || null;
   }
+  function answerToday(context = null) {
+    // Читаем актуальный дневник на момент вопроса, независимо от дня на экране.
+    let diary;
+    try {
+      diary = Diary.read(localStorage.getItem(KEY));
+    } catch {
+      context?.close().catch(() => {});
+      show("error", "Не удалось прочитать дневник. Проверьте доступ к хранилищу.", "Повторить", () =>
+        answerToday(),
+      );
+      return;
+    }
+    const day = dayKey();
+    const items = diary.entries.filter((item) => item.day === day);
+    const summary = balance(items, diary.limit);
+    const { eaten, rest, over } = summary;
+    $("voiceText").hidden = true;
+    $("voiceTotals").classList.toggle("over", over);
+    $("voiceEaten").textContent = format(eaten) + " ккал";
+    $("voiceBalanceLabel").textContent = over ? "Сверх нормы" : rest ? "Осталось" : "Норма достигнута";
+    $("voiceBalance").textContent = format(Math.abs(rest)) + " ккал";
+    const note = items.length ? "" : "Сегодня записей пока нет. ";
+    show("answer", note + "Дневная норма — " + format(diary.limit) + " ккал.", "Повторить итог", () =>
+      playback ? stopReply() : answerToday(),
+    );
+    playReply(context, summary);
+  }
   function ready() {
     show(
       "ready",
-      "Пакет готов. После паузы блюда добавятся автоматически. Запись можно отменить.",
+      "Пакет готов. Спросите об итоге за сегодня или продиктуйте еду. Блюда добавятся после паузы.",
       "Начать диктовку",
       start,
     );
@@ -155,6 +192,11 @@ const Voice = (() => {
   function vocabulary() {
     const phrases = [
       "[unk]",
+      ...CalorieReply.questions,
+      "вчера",
+      "позавчера",
+      "завтра",
+      "в",
       "и",
       "я съел",
       "я съела",
@@ -250,12 +292,23 @@ const Voice = (() => {
     }
   }
   function complete(s) {
-    const text = s.parts
-      .join(" ")
-      .replace(/^(?:я )?(?:съела?|выпила?) /, "")
-      .trim();
+    const transcript = s.parts.join(" ").trim();
+    const question = CalorieReply.questionKind(transcript);
+    if (question === "today") {
+      const context = s.context;
+      s.context = null;
+      cancel();
+      answerToday(context);
+      return;
+    }
+    if (question === "clarify")
+      return fail(
+        s,
+        "Спросите об итоге за сегодня или назовите еду отдельной фразой. В дневник ничего не добавлено.",
+      );
+    const text = transcript.replace(/^(?:я )?(?:съела?|выпила?) /, "").trim();
     if (!text || !text.replaceAll("[unk]", "").trim())
-      return fail(s, "Не расслышали. Назовите количество и блюдо ещё раз.");
+      return fail(s, "Не расслышали. Повторите вопрос или назовите количество и блюдо.");
     if (text.length > 200) return fail(s, "Слишком длинная фраза. Продиктуйте блюда по отдельности.");
     dialog.close();
     openFood(meal);
@@ -288,7 +341,7 @@ const Voice = (() => {
     s.done = true;
     s.review ||= review;
     stopMic(s);
-    show("processing", "Считаем калории…");
+    show("processing", "Распознаём фразу…");
     s.watchdog = setTimeout(() => fail(s, "Не удалось распознать фразу. Попробуйте ещё раз."), 20000);
     // На каждый пакет звука приходит один ответ. Дожидаемся и последнего фрагмента.
     s.pending++;
@@ -348,7 +401,9 @@ const Voice = (() => {
       s.node.port.onmessage = (e) => audio(s, e.data);
       s.context.createMediaStreamSource(stream).connect(s.node).connect(s.context.destination);
       s.maxTime = setTimeout(() => finish(s, true), 18000);
-      show("listening", "Слушаю. После паузы добавлю блюда в дневник.", "Готово", () => finish(s));
+      show("listening", "Слушаю. Спросите об итоге за сегодня или назовите еду и количество.", "Готово", () =>
+        finish(s),
+      );
     } catch (error) {
       if (session !== s) return;
       if (!model) {
@@ -367,7 +422,7 @@ const Voice = (() => {
   $("speak").onclick = () => {
     voiceDay = selected;
     meal = autoMeal();
-    $("voiceDay").textContent = dateLabel(voiceDay) + " · " + MEALS[meal];
+    $("voiceDay").textContent = "Для записи · " + dateLabel(voiceDay) + " · " + MEALS[meal];
     $("voiceText").hidden = true;
     dialog.showModal();
     if (
@@ -394,6 +449,7 @@ const Voice = (() => {
     else show("setup", packageMessage, "Скачать пакет · 52 МБ", download);
   };
   $("undoVoice").onclick = undo;
+  $("voiceAgain").onclick = start;
   $("voiceType").onclick = () => {
     cancel();
     dialog.close();
@@ -402,7 +458,10 @@ const Voice = (() => {
   dialog.addEventListener("close", () => {
     if (!dialog.open) cancel();
   });
-  dialog.addEventListener("cancel", cancel);
+  dialog.addEventListener("cancel", () => {
+    stopReply();
+    cancel();
+  });
   dialog.querySelector(".close").onclick = () => {
     cancel();
     dialog.close();
