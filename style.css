@@ -317,6 +317,71 @@ h2 {
   font-size: 22px;
   font-weight: 800;
 }
+.addActions,
+#voiceReceipt {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+#speak {
+  width: 56px;
+  flex: none;
+  background: #ffffff1a;
+  border: 1px solid #ffffff80;
+  border-radius: 16px;
+}
+#speak .icon {
+  width: 25px;
+  height: 25px;
+}
+#speak:hover {
+  background: #ffffff30;
+}
+#voiceReceipt {
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+#voiceSaved,
+#voiceText {
+  overflow-wrap: anywhere;
+}
+#undoVoice {
+  color: var(--lime);
+  font-weight: 800;
+}
+#voiceExample,
+#voiceReview {
+  background: #eff7e6;
+  color: var(--accent);
+  padding: 16px;
+  border-radius: 16px;
+  margin: 14px 0;
+}
+#voiceDay {
+  display: block;
+  font-size: 14px;
+  margin-top: 8px;
+}
+#voiceText {
+  font-size: 18px;
+  color: var(--ink);
+  font-weight: 750;
+}
+#voiceType {
+  display: flex;
+  margin: 8px auto 0;
+}
+#dictation[data-state="listening"] #voiceAction {
+  background: #a63f2b;
+}
+#dictation[data-state="listening"] #voiceStatus {
+  font-weight: 800;
+  color: var(--accent);
+}
+#voiceAction:disabled {
+  opacity: 0.75;
+}
 .primary {
   background: var(--lime);
   color: #113e29;

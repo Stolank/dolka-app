@@ -22,6 +22,7 @@
     <script defer src="measures.js"></script>
     <script defer src="art.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="voice.js"></script>
     <script defer src="install.js"></script>
   </head>
   <body>
@@ -90,7 +91,19 @@
             </div>
           </div>
           <div id="warning" role="alert" hidden></div>
-          <button class="primary" id="add"><i data-icon="plus"></i>Добавить еду</button>
+          <div class="addActions">
+            <button class="primary" id="add"><i data-icon="plus"></i>Добавить еду</button>
+            <button id="speak" aria-label="Добавить голосом" title="Добавить голосом" aria-haspopup="dialog">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="13" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6" />
+              </svg>
+            </button>
+          </div>
+          <div id="voiceReceipt" hidden>
+            <span id="voiceSaved" role="status"></span>
+            <button id="undoVoice">Отменить</button>
+          </div>
         </section>
         <section class="meals">
           <h2>Приёмы пищи</h2>
@@ -105,6 +118,20 @@
         <div id="favorites"></div>
       </section>
     </main>
+    <dialog id="dictation" aria-labelledby="voiceTitle">
+      <div class="row">
+        <h2 id="voiceTitle">Добавить голосом</h2>
+        <button class="close" aria-label="Закрыть"><i data-icon="close"></i></button>
+      </div>
+      <div id="voiceExample">
+        <strong>«Две тарелки борща и два яблока»</strong>
+        <span id="voiceDay"></span>
+      </div>
+      <p id="voiceStatus" role="status"></p>
+      <p id="voiceText" dir="auto" hidden></p>
+      <button class="primary" id="voiceAction">Скачать голосовой пакет</button>
+      <button class="link" id="voiceType">Ввести вручную</button>
+    </dialog>
     <dialog id="installation" aria-labelledby="installTitle">
       <div class="row">
         <h2 id="installTitle">Установка «Дольки»</h2>
@@ -142,6 +169,7 @@
           <button type="button" class="close" aria-label="Закрыть"><i data-icon="close"></i></button>
         </div>
         <div id="forDay"></div>
+        <p id="voiceReview" hidden>Проверьте, что удалось расслышать. В дневник пока ничего не добавлено.</p>
         <label for="name">Продукт или блюдо</label>
         <div class="search">
           <i data-icon="search"></i

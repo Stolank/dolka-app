@@ -1037,6 +1037,7 @@ const Measures = (() => {
     weight,
     description,
     normalizeAmount,
+    numberWords: Object.keys(wholeWords),
     parse,
     split,
   };

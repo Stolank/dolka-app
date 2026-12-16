@@ -92,6 +92,7 @@ function dateLabel(day) {
 }
 const entriesFor = (day) => data.entries.filter((item) => item.day === day);
 function changeDay(day) {
+  $("voiceReceipt").hidden = true;
   selected = day;
   render();
 }
@@ -171,6 +172,7 @@ function openFood(meal = autoMeal(), product = null, item = null) {
   batch = [];
   formDay = selected;
   $("foodForm").reset();
+  $("voiceReview").hidden = true;
   $("results").replaceChildren();
   $("foodTitle").textContent = item ? "Изменить запись" : "Добавить еду";
   $("forDay").textContent = dateLabel(formDay);
@@ -511,6 +513,7 @@ function commitEntry(items) {
     $("editor").close();
     changeDay(formDay);
     window.scrollTo(0, 0);
+    return additions;
   }
 }
 $("foodForm").onsubmit = (e) => {

@@ -1,5 +1,5 @@
 const prefix = "dolka-" + self.registration.scope + "-";
-const version = prefix + "11";
+const version = prefix + "12";
 const files = [
   "./",
   "./index.html",
@@ -11,6 +11,8 @@ const files = [
   "./measures.js",
   "./art.js",
   "./app.js",
+  "./voice.js",
+  "./mic.js",
   "./install.js",
   "./logo.svg",
   "./garden.svg",
@@ -54,6 +56,20 @@ self.addEventListener("activate", (event) =>
 );
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET" || !event.request.url.startsWith(self.registration.scope)) return;
+  // Большой пакет нужен только при включении диктовки. Модель Vosk хранит в IndexedDB.
+  if (event.request.url === new URL("vosk-0.0.8.js", self.registration.scope).href) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open("voice-" + self.registration.scope);
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
+        if (response.ok) await cache.put(event.request, response.clone());
+        return response;
+      })(),
+    );
+    return;
+  }
   event.respondWith(
     caches
       .open(version)
