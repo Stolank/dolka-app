@@ -148,7 +148,7 @@
           ><input
             id="name"
             maxlength="200"
-            placeholder="Например, 2 яйца и 1 яблоко"
+            placeholder="Например, полтарелки борща"
             autocomplete="off"
             enterkeyhint="next"
           />
@@ -168,6 +168,12 @@
             <label for="unit">Единица</label
             ><select id="unit"></select>
           </div>
+        </div>
+        <div id="fractionPicker" role="group" aria-label="Доля порции" hidden>
+          <button type="button" value="0.25" aria-label="Четверть">¼</button>
+          <button type="button" value="0.5" aria-label="Половина">½</button>
+          <button type="button" value="0.75" aria-label="Три четверти">¾</button>
+          <button type="button" value="1" aria-label="Целая порция">1</button>
         </div>
         <div id="sizePicker" role="group" aria-label="Размер посуды" hidden></div>
         <div class="fields" id="details">

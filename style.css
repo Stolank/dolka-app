@@ -563,6 +563,24 @@ select:focus {
 #amountFields {
   grid-template-columns: minmax(0, 1fr) minmax(155px, 1.35fr);
 }
+#fractionPicker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+#fractionPicker button {
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 750;
+}
+#fractionPicker button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #edf6e6;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 #batch > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -2,12 +2,19 @@
 const $ = (id) => document.getElementById(id);
 const { KEY, MEALS, dayKey, shiftDay, total, balance, measuredPortion } = Diary;
 const inputNumber = (n) => String(n ?? "").replace(".", ",");
+function amountText(amount) {
+  return { 0.25: "¼", 0.5: "½", 0.75: "¾" }[amount] ?? format(amount);
+}
 function measureText(item) {
   if (!item.unit) return format(item.grams) + " г";
   const ml = item.unitMl ?? Measures.vesselMl[item.unit];
   const note = Measures.description(item.name, item.unit, item.unitGrams, ml);
-  const amount = format(item.amount) + " " + Measures.unitLabel(item.unit, item.amount, item.unitSize);
-  const size = ml ? (item.amount === 1 ? " (" : " (по ") + format(ml) + " мл)" : "";
+  const amount = amountText(item.amount) + " " + Measures.unitLabel(item.unit, item.amount, item.unitSize);
+  const size = ml
+    ? (item.amount < 1 ? " (" + format(item.amount * ml) + " из " : item.amount === 1 ? " (" : " (по ") +
+      format(ml) +
+      " мл)"
+    : "";
   return amount + size + " ≈ " + format(item.grams) + " г" + (note ? " · " + note : "");
 }
 const format = (n) =>
@@ -255,6 +262,7 @@ function groupUnits() {
 function updateUnit(savedWeight) {
   const unit = $("unit").value;
   const grams = unit === "g";
+  $("fractionPicker").hidden = grams;
   $("grams").placeholder = grams ? "100" : "1";
   $("weightField").hidden = grams;
   const name = currentName();
@@ -293,6 +301,7 @@ function setMatch(p, savedWeight) {
   $("results").replaceChildren();
   if (batch.length) {
     $("sizePicker").hidden = true;
+    $("fractionPicker").hidden = true;
     $("matchInfo").hidden = true;
     $("hint").textContent = "Примерный вес. После сохранения каждую запись можно изменить отдельно.";
     preview();
@@ -342,6 +351,20 @@ $("adjust").onclick = () => {
   $("rate").focus();
   $("rate").select();
 };
+function currentAmount() {
+  const value = $("grams").value;
+  return $("unit").value === "g" ? value : Measures.normalizeFractions(value);
+}
+for (const btn of $("fractionPicker").children) {
+  btn.onclick = () => {
+    $("grams").value = inputNumber(btn.value);
+    if (phrase) {
+      phrase.amount = $("grams").value;
+      $("name").value = sizedPhrase(phrase, phrase.size);
+    }
+    preview();
+  };
+}
 function currentPortions() {
   const meal = Number($("meal").value);
   if (batch.length) {
@@ -361,7 +384,7 @@ function currentPortions() {
   return [
     measuredPortion(
       currentName(),
-      $("grams").value,
+      currentAmount(),
       $("unit").value,
       $("unitGrams").value,
       $("rate").value,
@@ -390,6 +413,11 @@ function batchSizeChoice(item, index) {
 }
 function preview() {
   showError($("foodError"));
+  if (!$("fractionPicker").hidden) {
+    const amount = Diary.decimal(currentAmount(), 0.01, 50000);
+    for (const btn of $("fractionPicker").children)
+      btn.setAttribute("aria-pressed", String(Number(btn.value) === amount));
+  }
   $("batch").replaceChildren();
   try {
     const items = currentPortions();
@@ -400,7 +428,7 @@ function preview() {
         name.textContent = item.name;
         const serving = document.createElement("small");
         serving.textContent = item.unitSize
-          ? format(item.amount) +
+          ? amountText(item.amount) +
             " " +
             Measures.unitLabel(item.unit, item.amount) +
             " ≈ " +
@@ -415,10 +443,12 @@ function preview() {
         $("batch").append(row);
       }
     }
+    const volumeText =
+      items[0].unitMl && items[0].amount < 1 ? format(items[0].unitMl * items[0].amount) + " мл · " : "";
     const prefix = batch.length
       ? "Всего "
       : items[0].unit
-        ? "≈ " + format(items[0].grams) + " г · "
+        ? volumeText + "≈ " + format(items[0].grams) + " г · "
         : "В порции ";
     $("preview").textContent = prefix + format(total(items)) + " ккал";
   } catch (err) {
