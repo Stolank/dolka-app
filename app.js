@@ -352,8 +352,7 @@ $("adjust").onclick = () => {
   $("rate").select();
 };
 function currentAmount() {
-  const value = $("grams").value;
-  return $("unit").value === "g" ? value : Measures.normalizeFractions(value);
+  return Measures.normalizeAmount($("grams").value);
 }
 for (const btn of $("fractionPicker").children) {
   btn.onclick = () => {

@@ -896,6 +896,7 @@ const Measures = (() => {
   const vesselStart = new RegExp("^" + singular.source, "i");
   const vesselBreak = new RegExp("(?:\\s*[,;+]\\s*|\\s+и\\s+)(?=" + singular.source + ")", "i");
   const wholeWords = {
+    ноль: 0,
     один: 1,
     одна: 1,
     одно: 1,
@@ -910,7 +911,47 @@ const Measures = (() => {
     восемь: 8,
     девять: 9,
     десять: 10,
+    одиннадцать: 11,
+    двенадцать: 12,
+    тринадцать: 13,
+    четырнадцать: 14,
+    пятнадцать: 15,
+    шестнадцать: 16,
+    семнадцать: 17,
+    восемнадцать: 18,
+    девятнадцать: 19,
+    двадцать: 20,
+    тридцать: 30,
+    сорок: 40,
+    пятьдесят: 50,
+    шестьдесят: 60,
+    семьдесят: 70,
+    восемьдесят: 80,
+    девяносто: 90,
+    сто: 100,
+    двести: 200,
+    триста: 300,
+    четыреста: 400,
+    пятьсот: 500,
+    шестьсот: 600,
+    семьсот: 700,
+    восемьсот: 800,
+    девятьсот: 900,
   };
+  const numberWord = "(?:" + Object.keys(wholeWords).join("|") + ")";
+  const wholeAmount = new RegExp("(^|[\\s,;+])(" + numberWord + "(?: " + numberWord + ")*)(?=\\s|$)", "gi");
+  function readWhole(match, gap, words) {
+    let value = 0;
+    let limit = 1000;
+    for (const word of words.toLowerCase().split(" ")) {
+      const part = wholeWords[word];
+      // После сотен допустимы 1–99, после десятков 1–9. «Два три» не означает пять.
+      if (part >= limit || (part === 0 && value)) return match;
+      value += part;
+      limit = part >= 100 ? 100 : part >= 20 ? 10 : 0;
+    }
+    return gap + value;
+  }
   const mixedParts = {
     "с четвертью": "25",
     "и четверть": "25",
@@ -918,35 +959,28 @@ const Measures = (() => {
     "и половина": "5",
     "и половину": "5",
     "с тремя четвертями": "75",
-    "и три четверти": "75",
+    "и 3 четверти": "75",
   };
   // Собираем смешанное число до разбора отдельных долей и разделения списка блюд.
   const mixedAmount = new RegExp(
-    "(^|[\\s,;+])(\\d+|" +
-      Object.keys(wholeWords).join("|") +
-      ") (" +
-      Object.keys(mixedParts).join("|") +
-      ")(?=\\s|$)",
+    "(^|[\\s,;+])(\\d+) (" + Object.keys(mixedParts).join("|") + ")(?=\\s|$)",
     "gi",
   );
   // Приводим доли к тому же формату, что и ввод с десятичной запятой.
   // Слитное «пол» отделяем только у известных слов, чтобы сохранить «половник».
-  function normalizeFractions(text) {
+  function normalizeAmount(text) {
     return text
       .trim()
       .replace(/\s+/g, " ")
-      .replace(
-        mixedAmount,
-        (_, gap, whole, part) =>
-          gap + (wholeWords[whole.toLowerCase()] ?? whole) + "," + mixedParts[part.toLowerCase()],
-      )
+      .replace(wholeAmount, readWhole)
+      .replace(mixedAmount, (_, gap, whole, part) => gap + whole + "," + mixedParts[part.toLowerCase()])
       .replace(
         /(^|[\s,;+])пол(?:[-‐‑–—]|(?=(?:тарелки|кружки|стакана|половника|черпака|ложки|яблока|банана|яйца|огурца|помидора|апельсина)(?:\s|$)))/gi,
         "$1пол ",
       )
-      .replace(/(^|[\s,;+])(?:три четверти|3 четверти)(?=\s|$)/gi, (_, gap) => gap + "0,75")
-      .replace(/(^|[\s,;+])(?:четверть|одна четверть)(?=\s|$)/gi, (_, gap) => gap + "0,25")
-      .replace(/(^|[\s,;+])(?:пол|половин[ау]|одна вторая)(?=\s|$)/gi, (_, gap) => gap + "0,5")
+      .replace(/(^|[\s,;+])3 четверти(?=\s|$)/gi, (_, gap) => gap + "0,75")
+      .replace(/(^|[\s,;+])(?:1 )?четверть(?=\s|$)/gi, (_, gap) => gap + "0,25")
+      .replace(/(^|[\s,;+])(?:пол|половин[ау]|1 вторая)(?=\s|$)/gi, (_, gap) => gap + "0,5")
       .replace(/(^|[\s,;+])полтор[аы](?=\s|$)/gi, (_, gap) => gap + "1,5")
       .replace(
         /(^|[\s,;+])(?:(\d+)(?: |(?=[¼½¾])))?(¼|½|¾|1\/4|1\/2|3\/4)(?=\s|[а-яё]|$)/gi,
@@ -959,7 +993,7 @@ const Measures = (() => {
       .trim();
   }
   function parse(text) {
-    text = normalizeFractions(text);
+    text = normalizeAmount(text.trim().replace(/[.!?]$/, ""));
     if (vesselStart.test(text) || /^(?:стакан|ложка|чайная ложка|столовая ложка)\s/i.test(text)) {
       const parsed = readUnit(text);
       if (parsed?.name) return { ...parsed, amount: "1" };
@@ -979,14 +1013,14 @@ const Measures = (() => {
   }
 
   function split(text) {
-    text = normalizeFractions(text).replace(/([а-яё%])[,;+](?=\d)/gi, "$1, ");
+    text = normalizeAmount(text).replace(/([а-яё%])[,;+](?=\d)/gi, "$1, ");
     // Не разделять десятичные дроби, жирность молока или объём стакана.
     if (!/^\s*\d/.test(text) && !vesselStart.test(text.trim())) return [text];
     return text
       .trim()
       .split(vesselBreak)
       .flatMap((part) =>
-        part.split(/(?:\s*[,;+]\s+|\s+(?:и\s+)?)(?=\d+(?:[.,]\d+)?\s+(?!мл(?:\s|$))[а-яё])/iu),
+        part.split(/(?:\s*[,;+]\s+|\s+)(?:и\s+)?(?=\d+(?:[.,]\d+)?\s+(?!мл(?:\s|$))[а-яё])/iu),
       );
   }
 
@@ -1002,7 +1036,7 @@ const Measures = (() => {
     defaults,
     weight,
     description,
-    normalizeFractions,
+    normalizeAmount,
     parse,
     split,
   };
