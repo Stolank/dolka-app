@@ -341,11 +341,18 @@ h2 {
   align-items: center;
   justify-content: space-between;
   font-size: 14px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#voiceSaved,
+#replyError {
+  width: 100%;
 }
 #voiceSaved,
 #voiceText {
   overflow-wrap: anywhere;
 }
+#playReply,
 #undoVoice {
   color: var(--lime);
   font-weight: 800;

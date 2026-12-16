@@ -1,5 +1,5 @@
 const prefix = "dolka-" + self.registration.scope + "-";
-const version = prefix + "12";
+const version = prefix + "13";
 const files = [
   "./",
   "./index.html",
@@ -12,6 +12,8 @@ const files = [
   "./art.js",
   "./app.js",
   "./voice.js",
+  "./reply.js",
+  "./reply.mp3",
   "./mic.js",
   "./install.js",
   "./logo.svg",

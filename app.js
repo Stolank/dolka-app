@@ -525,7 +525,8 @@ $("foodForm").onsubmit = (e) => {
   } catch (err) {
     return showError($("foodError"), err.message);
   }
-  commitEntry(items);
+  const added = commitEntry(items);
+  if (added && !$("voiceReview").hidden) Voice.announce(added);
 };
 $("remove").onclick = () => {
   if (editing && confirm("Удалить запись «" + editing.name + "»?")) commitEntry(null);
@@ -709,6 +710,7 @@ $("settings").onclick = () => {
 
 function refresh() {
   const now = dayKey();
+  if (today !== now) $("voiceReceipt").hidden = true;
   if (selected === today || selected > now) selected = now;
   today = now;
   load();

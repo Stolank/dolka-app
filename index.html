@@ -22,6 +22,7 @@
     <script defer src="measures.js"></script>
     <script defer src="art.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="reply.js"></script>
     <script defer src="voice.js"></script>
     <script defer src="install.js"></script>
   </head>
@@ -102,7 +103,9 @@
           </div>
           <div id="voiceReceipt" hidden>
             <span id="voiceSaved" role="status"></span>
-            <button id="undoVoice">Отменить</button>
+            <span id="replyError" role="status" hidden>Не удалось озвучить итог. Запись сохранена.</span>
+            <button id="playReply">Повторить итог</button>
+            <button id="undoVoice" aria-label="Отменить голосовую запись">Отменить</button>
           </div>
         </section>
         <section class="meals">

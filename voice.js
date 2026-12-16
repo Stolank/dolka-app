@@ -1,11 +1,63 @@
 "use strict";
 
-(() => {
+const Voice = (() => {
   const dialog = $("dictation");
   const action = $("voiceAction");
   const installed = "dolka.voice.ru-0.22.0.0.8";
   let model, loading, idle, session, lastAdded;
   let voiceDay, meal;
+  let playback = null;
+  function stopReply() {
+    if (!playback) return;
+    const context = playback;
+    playback = null;
+    context.close().catch(() => {});
+    $("playReply").textContent = "Повторить итог";
+  }
+  async function playReply(context = null) {
+    stopReply();
+    $("replyError").hidden = true;
+    try {
+      context ??= new AudioContext();
+      playback = context;
+      $("playReply").textContent = "Остановить звук";
+      const lines = CalorieReply.sentences(total(lastAdded), balance(entriesFor(selected), data.limit));
+      await context.resume();
+      if (context !== playback) return;
+      const buffer = await CalorieReply.assemble(context, lines);
+      if (context !== playback) return;
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.onended = () => {
+        if (context === playback) stopReply();
+      };
+      source.start();
+    } catch {
+      if (playback !== context) return;
+      stopReply();
+      $("replyError").hidden = false;
+    }
+  }
+  function announce(added, context) {
+    lastAdded = added;
+    $("voiceSaved").textContent =
+      "Добавлено · " +
+      format(total(added)) +
+      " ккал. " +
+      added.map((item) => item.name + " " + format(item.grams) + " г").join(", ");
+    $("voiceReceipt").hidden = false;
+    playReply(context);
+  }
+  $("playReply").onclick = () => (playback ? stopReply() : playReply());
+  document.addEventListener(
+    "click",
+    (event) => {
+      const button = event.target.closest("button");
+      if (button && button !== $("playReply")) stopReply();
+    },
+    true,
+  );
   const packageMessage =
     "Один раз скачайте пакет через интернет. Затем речь распознаётся на телефоне без сети. Аудио не сохраняется и не отправляется.";
   function show(state, message, label, callback) {
@@ -153,16 +205,20 @@
   function stopMic(s) {
     clearTimeout(s.maxTime);
     clearTimeout(s.silence);
-    if (s.node) s.node.port.onmessage = null;
+    if (s.node) {
+      s.node.port.onmessage = null;
+      s.node.disconnect();
+      s.node = null;
+    }
     s.stream?.getTracks().forEach((t) => t.stop());
-    s.context?.close().catch(() => {});
-    s.context = null;
+    s.stream = null;
   }
   function cancel() {
     if (!session) return;
     const s = session;
     session = null;
     stopMic(s);
+    s.context?.close().catch(() => {});
     clearTimeout(s.watchdog);
     s.recognizer?.remove();
     releaseLater();
@@ -201,7 +257,6 @@
     if (!text || !text.replaceAll("[unk]", "").trim())
       return fail(s, "Не расслышали. Назовите количество и блюдо ещё раз.");
     if (text.length > 200) return fail(s, "Слишком длинная фраза. Продиктуйте блюда по отдельности.");
-    cancel();
     dialog.close();
     openFood(meal);
     formDay = voiceDay;
@@ -215,18 +270,18 @@
       // Если не разобрана хотя бы одна позиция, оставляем всю фразу в форме.
     }
     if (!items) {
+      cancel();
       $("voiceReview").hidden = false;
       return;
     }
     const added = commitEntry(items);
-    if (!added) return;
-    lastAdded = added;
-    $("voiceSaved").textContent =
-      "Добавлено · " +
-      format(total(added)) +
-      " ккал. " +
-      added.map((item) => item.name + " " + format(item.grams) + " г").join(", ");
-    $("voiceReceipt").hidden = false;
+    if (added) {
+      // Сохраняем разблокированный нажатием аудиоконтекст. Микрофон уже выключен.
+      const context = s.context;
+      s.context = null;
+      announce(added, context);
+    } else $("voiceReview").hidden = false;
+    cancel();
   }
   function finish(s, review = false) {
     if (session !== s || s.done || !s.recognizer) return;
@@ -353,10 +408,19 @@
     dialog.close();
   };
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopReply();
     if (document.hidden && session) {
       cancel();
       dialog.close();
     }
   });
   window.addEventListener("pagehide", cancel);
+  window.addEventListener("pagehide", stopReply);
+  window.addEventListener("storage", (event) => {
+    if (!event.key || event.key === KEY) {
+      stopReply();
+      $("voiceReceipt").hidden = true;
+    }
+  });
+  return { announce };
 })();

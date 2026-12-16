@@ -1,3 +1,10 @@
+Spoken calorie summaries
+
+reply.mp3 contains short phrases and number fragments synthesized locally
+with Piper and the ru_RU-dmitri-medium voice. The synthesis model is not bundled.
+Voice model card and dataset attribution (OHF-Voice, CC0)
+https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/dmitri/medium/MODEL_CARD
+
 Offline speech recognition
 
 Vosk API and vosk-model-small-ru-0.22 by Alpha Cephei
